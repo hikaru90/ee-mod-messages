@@ -61,7 +61,7 @@ describe('voice-player.svelte', () => {
     await expect.element(page.getByTestId('voice-player')).toHaveAttribute('data-state', 'playing')
     await expect.element(page.getByTestId('voice-player-toggle')).toHaveAccessibleName('Pause voice message')
     await expect.poll(() => Number(page.getByTestId('voice-player-seek').element().getAttribute('aria-valuenow')), { timeout: 5_000 }).toBeGreaterThan(0)
-    await expect.element(page.getByTestId('voice-player')).toHaveAttribute('data-state', 'idle', { timeout: 5_000 })
+    await expect.element(page.getByTestId('voice-player'), { timeout: 5_000 }).toHaveAttribute('data-state', 'idle')
     await expect.element(page.getByTestId('voice-player-toggle')).toHaveAccessibleName('Play voice message')
     await expect.element(page.getByTestId('voice-player-seek')).toHaveAttribute('aria-valuenow', '0')
     await expect.element(page.getByTestId('voice-player-time')).toHaveTextContent('0:00')

@@ -74,7 +74,7 @@ describe('messages.chat', () => {
     const m = messagesFixture()
     const chat = messagesChat(async () => m.deps)
     const dm = await openDm(m.deps, 'bea', ['carl'])
-    const open = await createChannel(m.deps, 'owner', { name: 'general' })
+    const open = await createChannel(m.deps, 'owner', { name: 'general', private: false })
     const leads = await createChannel(m.deps, 'owner', { name: 'leads', private: true, userIds: ['carl'] })
     const all = await Promise.all([dm.id, open.id, leads.id].map(async (id) => (await chat.getConversation(id))!))
     for (const user of ['owner', 'bea', 'carl'])

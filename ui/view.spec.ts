@@ -37,6 +37,7 @@ const msg = (id: string, createdAt: string, authorId = 'a'): MessageView => ({
   voice: [],
   call: null,
   replyTo: null,
+  voiceSummary: null,
 })
 
 describe('mergeMessages', () => {
@@ -193,7 +194,7 @@ describe('quoted replies (Contribute 2a58bcc8)', () => {
       attachment: null,
       call: false,
     })
-    const voice = { ...original, body: '', attachments: [{ fileId: 'f', name: 'v.webm', mime: 'audio/webm', size: 3, image: false }] }
+    const voice = { ...original, body: '', attachments: [{ fileId: 'f', name: 'v.webm', mime: 'audio/webm', size: 3, image: false, link: false }] }
     expect(quoteOf(voice).attachment).toEqual({ kind: 'voice', label: 'Voice message', count: 1 })
     // a dictated message with its kept recording: the transcript and the voice marker, as the server quotes it
     const dictated = { ...original, body: 'Treffen um drei', voice: [{ fileId: 'v', mime: 'audio/webm', size: 3, durationMs: 1200 }] }

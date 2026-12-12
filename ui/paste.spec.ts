@@ -128,6 +128,7 @@ describe('matchUploadedAttachments', () => {
     mime: 'image/png',
     size: 128,
     image: true,
+    link: false,
   })
 
   it('matches exact names and keeps non-batch pending items untouched', () => {

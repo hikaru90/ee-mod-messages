@@ -37,7 +37,7 @@ describe('typingStreamFor (what one viewer is told)', () => {
   it('a snapshot and the changes, only of conversations the viewer may see', async () => {
     const f = fixture()
     addCoworker(f, { id: 'ada', slug: 'ada', name: 'Ada' })
-    const open = await createChannel(f.deps, 'owner', { name: 'open' })
+    const open = await createChannel(f.deps, 'owner', { name: 'open', private: false })
     const theirs = await openDm(f.deps, 'owner', ['ada'])
     const board = new TypingBoard()
     board.start({ conversationId: open.id, threadRootId: null, userId: 'ada' })
