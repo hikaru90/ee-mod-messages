@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import Brain from '@lucide/svelte/icons/brain'
   import Download from '@lucide/svelte/icons/download'
   import FileText from '@lucide/svelte/icons/file-text'
   import MessageSquare from '@lucide/svelte/icons/message-square-text'
@@ -188,6 +189,8 @@
   const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
   const fullFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'short' })
   const at = $derived(new Date(m.createdAt))
+  /** Wish e22cf15b: the company brain (the assistant) wrote this for its author — not an AI co-worker's own post. */
+  const brainSent = $derived(m.sentBy?.kind === 'assistant' && !m.deleted)
   const toolbar = $derived(!m.deleted && !editing)
 </script>
 
@@ -204,6 +207,7 @@
     grouped ? '' : 'mt-2 pt-1.5',
     pickerOpen || menu ? 'bg-foreground/[0.03]' : '',
     highlighted ? 'bg-(--tone-yellow)/25 hover:bg-(--tone-yellow)/25 focus-within:bg-(--tone-yellow)/25' : '',
+    brainSent && !highlighted ? 'brain-sent' : '',
   ]}
   tabindex="0"
   aria-label="{m.authorName}{m.authorKind === 'coworker' ? ` (${msg.coworkers_ai_mark_title()})` : ''}, {timeFmt.format(at)}"
@@ -259,8 +263,13 @@
     {/if}
 
     {#if m.sentBy && !m.deleted}
-      <p class="flex items-center gap-1 text-[13px] leading-4 text-muted-foreground" data-testid="messages-sent-by-ai">
-        {m.sentBy.kind === 'assistant' ? `${msg.messages_sent_by_ai()} · ${msg.messages_sent_by_ai_assistant()}` : msg.messages_sent_by_ai()}
+      <p class="flex items-center gap-1.5 text-[13px] leading-4 text-muted-foreground" data-testid="messages-sent-by-ai" data-brain={brainSent ? 'true' : undefined}>
+        {#if brainSent}
+          <span class="mark mark-yellow size-4 rounded-full" aria-hidden="true" data-testid="messages-sent-by-brain-mark"><Brain class="size-2.5" strokeWidth={2} /></span>
+          {msg.messages_sent_by_brain()}
+        {:else}
+          {msg.messages_sent_by_ai()}
+        {/if}
       </p>
     {/if}
 
@@ -555,6 +564,10 @@
 {/snippet}
 
 <style>
+  /* Wish e22cf15b: the company brain's post sits on a light yellow wash (the brain-note's --tone-yellow, fading out). */
+  .brain-sent {
+    background: linear-gradient(to right, color-mix(in oklab, var(--tone-yellow) 14%, transparent), transparent 75%);
+  }
   .message-body :global(p) {
     margin: 0;
   }

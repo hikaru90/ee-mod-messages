@@ -90,14 +90,18 @@ describe('message-row.svelte', () => {
     await expect.element(page.getByTestId('messages-item')).toHaveAttribute('aria-label', expect.stringContaining('Marketing Manager (AI co-worker)'))
   })
 
-  it('wish 49a4c24a: a message the assistant wrote for its author says "Sent by AI" — also inside a grouped run', async () => {
+  it('wish e22cf15b: a message the company brain wrote for its author says "Sent by the company brain" on a yellow wash — also inside a grouped run', async () => {
     render(MessageRow, props({ message: { ...base, sentBy: { kind: 'assistant', agentId: 'agent-brain' } }, grouped: true }))
-    await expect.element(page.getByTestId('messages-sent-by-ai')).toHaveTextContent('Sent by AI · Assistant')
+    await expect.element(page.getByTestId('messages-sent-by-ai')).toHaveTextContent('Sent by the company brain')
+    await expect.element(page.getByTestId('messages-sent-by-brain-mark')).toBeInTheDocument()
+    await expect.element(page.getByTestId('messages-item')).toHaveClass(/brain-sent/)
   })
 
   it('wish 49a4c24a: a co-worker’s own post says "Sent by AI"; a person’s own message carries no marker', async () => {
     render(MessageRow, props({ message: { ...base, id: 'm2', authorKind: 'coworker', sentBy: { kind: 'coworker', agentId: 'a1' } } }))
     await expect.element(page.getByTestId('messages-sent-by-ai')).toHaveTextContent('Sent by AI')
+    expect(page.getByTestId('messages-sent-by-brain-mark').elements()).toHaveLength(0)
+    expect(page.getByTestId('messages-item').element().classList.contains('brain-sent')).toBe(false)
     render(MessageRow, props({ message: { ...base, id: 'm3' } }))
     expect(page.getByTestId('messages-sent-by-ai').elements()).toHaveLength(1)
   })
