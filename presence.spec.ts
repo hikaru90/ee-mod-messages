@@ -392,6 +392,13 @@ describe('presenceFor (messages.presence: everyone’s status + where, as the ca
     expect(one.people).toEqual([expect.objectContaining({ userId: 'carl', where: expect.objectContaining({ item: expect.objectContaining({ title: 'Plans' }) }) })])
   })
 
+  it('everyone, when the people list is empty, is an empty list — "not found" is only for one person asked by id', async () => {
+    const { deps, tracker, drive } = setup()
+    const empty = { ...deps, directory: Object.assign(Object.create(deps.directory), { listPeople: async () => [] }) }
+    expect(await presenceFor(empty, tracker, drive.port, NO_COWORKERS, 'bea')).toEqual({ people: [] })
+    expect(await code(presenceFor(empty, tracker, drive.port, NO_COWORKERS, 'bea', 'carl'))).toBe('not_found')
+  })
+
   it('someone unknown is not found; a caller outside the company is refused', async () => {
     const { deps, tracker, drive } = setup()
     expect(await code(presenceFor(deps, tracker, drive.port, NO_COWORKERS, 'bea', 'nobody'))).toBe('not_found')

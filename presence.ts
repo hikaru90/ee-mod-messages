@@ -195,7 +195,7 @@ export async function presenceFor(
   await requireMember(d, viewerId)
   const people = (await d.privacy.forViewer(viewerId)).visiblePeople(await d.directory.listPeople())
   const asked = userId === undefined ? people : people.filter((person) => person.id === userId)
-  if (asked.length === 0) throw new MessagesError('not_found', `nobody with id ${userId} is in the company`)
+  if (userId !== undefined && asked.length === 0) throw new MessagesError('not_found', `nobody with id ${userId} is in the company`)
   const filter = whereFilter(d, drive, viewerId)
   const statuses = asked.some((person) => person.kind === 'coworker') ? await coworkers.statuses() : new Map()
   const out: PresenceEntry[] = []
