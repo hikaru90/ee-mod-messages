@@ -15,7 +15,7 @@ import {
 } from './presence'
 import { MAX_QUERY, searchMessages } from './search'
 import {
-  conversationMembers,
+  shownConversationMembers,
   createChannel,
   deleteMessage,
   editMessage,
@@ -295,7 +295,7 @@ export function createMessagesTools(
         if (isMember(ctx)) return listMessages(d, ctx.principal.id, id!, { limit: i.limit, beforeId: i.before_id })
         const c = await d.store.getConversation(id!)
         if (!c || !(await companyChannel(d, c))) throw new Error('conversation not found')
-        return messagePage(d, c, { limit: i.limit, beforeId: i.before_id })
+        return messagePage(d, null, c, { limit: i.limit, beforeId: i.before_id })
       },
     },
     {
@@ -328,7 +328,7 @@ export function createMessagesTools(
       inputSchema: conversationInput,
       permission: PERSON,
       handler: async (ctx, input) => ({
-        members: await conversationMembers(await deps(), memberId(ctx), conversationInput.parse(input).conversation_id),
+        members: await shownConversationMembers(await deps(), memberId(ctx), conversationInput.parse(input).conversation_id),
       }),
     },
     {

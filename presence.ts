@@ -182,6 +182,7 @@ const coworkerEntry = (userId: string, s: Map<string, CoworkerPresenceStatus>): 
 /**
  * Everyone's (or one person's) presence as `viewerId` may see it — the read
  * behind messages.presence. Members only; co-workers with their fact status.
+ * Privacy mode: a hidden person is left out (asked for by id, they are not found).
  */
 export async function presenceFor(
   d: MessagesDeps,
@@ -192,7 +193,7 @@ export async function presenceFor(
   userId?: string,
 ): Promise<{ people: PresenceEntry[] }> {
   await requireMember(d, viewerId)
-  const people = await d.directory.listPeople()
+  const people = (await d.privacy.forViewer(viewerId)).visiblePeople(await d.directory.listPeople())
   const asked = userId === undefined ? people : people.filter((person) => person.id === userId)
   if (asked.length === 0) throw new MessagesError('not_found', `nobody with id ${userId} is in the company`)
   const filter = whereFilter(d, drive, viewerId)
@@ -227,7 +228,9 @@ export async function presenceStreamFor(
   if (!(await d.directory.role(viewerId))) return null
   return {
     async start(send) {
-      const [p, people] = await Promise.all([tracker(), d.directory.listPeople()])
+      // Privacy mode, as it stands when the feed opens (each reconnect reads it again): hidden people are not in it.
+      const [p, all, view] = await Promise.all([tracker(), d.directory.listPeople(), d.privacy.forViewer(viewerId)])
+      const people = view.visiblePeople(all)
       const coworkerIds = new Set(people.filter((person) => person.kind === 'coworker').map((person) => person.id))
       const humanIds = people.filter((person) => !coworkerIds.has(person.id)).map((person) => person.id)
       const filter = whereFilter(d, drive, viewerId)
@@ -257,7 +260,7 @@ export async function presenceStreamFor(
         }, 'co-worker presence')
       // Subscribe and snapshot in the same tick: no change falls between them.
       const unsubscribeTracker = p.subscribe((changed) => {
-        const humans = changed.filter((c) => !coworkerIds.has(c.userId))
+        const humans = changed.filter((c) => !view.isHidden(c.userId) && !coworkerIds.has(c.userId))
         if (humans.length) enqueue(() => sendChanged(humans), 'presence change')
       })
       const unsubscribeCoworkers = coworkers.subscribe(onCoworkers)

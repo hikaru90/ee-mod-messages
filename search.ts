@@ -1,5 +1,5 @@
 import type { MessageDto } from './published/ports'
-import { canUse, isId, messageDtos, MessagesError, type MessagesDeps, type SearchPort } from './service'
+import { canUse, isId, messageDtos, MessagesError, peopleById, type MessagesDeps, type SearchPort } from './service'
 
 /**
  * Search inside one conversation (wish a689d1b9): Postgres full-text for the words typed plus
@@ -61,7 +61,7 @@ export async function searchMessages(
   const semanticIds = new Set(semantic.map((m) => m.id))
   const keywordIds = new Set(keyword.map((m) => m.id))
   const ordered = [...keyword, ...semantic.filter((m) => !keywordIds.has(m.id))].slice(0, limit)
-  const dtos = await messageDtos(d, ordered)
+  const dtos = await messageDtos(d, ordered, await peopleById(d, actorId))
   return {
     hits: dtos.map((message) => ({
       message,

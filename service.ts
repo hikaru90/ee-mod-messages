@@ -4,7 +4,7 @@ import { mentionHandleOf } from 'eigen-sdk/official/published/coworkers/handle'
 import { isSingleEmoji } from './emoji'
 import { attachmentMarker, quoteSnippet, type ReplyQuote } from './quote'
 import type { AttachmentDto, ConversationSummary, MessageDto, MessagePage, SentBy } from './published/ports'
-import { chatImageTooLargeMessage, isCompressibleChatImage, MAX_CHAT_IMAGE_UPLOAD_BYTES, type ChatImageFile } from 'eigen-sdk/official'
+import { chatImageTooLargeMessage, isCompressibleChatImage, MAX_CHAT_IMAGE_UPLOAD_BYTES, type ChatImageFile, type ModulePrivacy, type ModulePrivacyView } from 'eigen-sdk/official'
 import { mentionedIds } from './handles'
 import { CALL_OUTCOMES, type Attachment, type CallSummary, type Conversation, type Directory, type Message, type MessagesStore, type Person } from './store'
 import { startVoiceSummary, type VoiceSummaryPort } from './voice-summary'
@@ -77,6 +77,11 @@ export type MessagesDeps = {
   store: MessagesStore
   access: AccessPort
   directory: Directory
+  /**
+   * Privacy mode (ctx.privacy): how people read to each viewer. Every name, picture and people list
+   * Messages shows a person goes through it; mention resolution, pushes and the ports' raw people do not.
+   */
+  privacy: ModulePrivacy
   /** Required for moderation deletes (fails loud without it). */
   audit?: MessagesAudit
   /** Required for attachments (fails loud without it). */
@@ -158,17 +163,53 @@ async function visible(d: MessagesDeps, userId: string, id: string, level: Acces
  * The members by id (who may act: `has` is a membership check) plus, for names
  * only, removed members' kept names (Contribute 81f2b4a7).
  */
-export type People = Map<string, Person> & { former: ReadonlyMap<string, string>; formerLabel: string }
+export type People = Map<string, Person> & { former: ReadonlyMap<string, string>; formerLabel: string; view: ModulePrivacyView }
 
-export async function peopleById(d: MessagesDeps): Promise<People> {
-  const [list, former] = await Promise.all([d.directory.listPeople(), d.directory.formerNames()])
-  return Object.assign(new Map(list.map((p) => [p.id, p])), { former, formerLabel: d.directory.formerLabel() })
+/**
+ * Every member by id (membership checks see them all) with the privacy-mode rule for `viewerId`
+ * (null: no viewer), which `displayName` and `imageOf` apply to what that viewer is shown.
+ */
+export async function peopleById(d: MessagesDeps, viewerId: string | null): Promise<People> {
+  const [list, former, view] = await Promise.all([d.directory.listPeople(), d.directory.formerNames(), d.privacy.forViewer(viewerId)])
+  return Object.assign(new Map(list.map((p) => [p.id, p])), { former, formerLabel: d.directory.formerLabel(), view })
 }
 
-/** A member's name, or a removed member's as "Former member" (no name kept: GDPR, wish f3bd0f54). */
+/**
+ * A member's name as the viewer is shown it (privacy mode: "Hidden person" for a hidden one, never an
+ * email), or a removed member's as "Former member" (no name kept: GDPR, wish f3bd0f54).
+ */
 export const displayName = (people: People, id: string): string => {
   const p = people.get(id)
-  return p ? p.name.trim() || p.email : (people.former.get(id) ?? people.formerLabel)
+  return p ? people.view.displayName({ id, name: p.name.trim(), email: p.email }) : (people.former.get(id) ?? people.formerLabel)
+}
+
+/** A member's picture as the viewer is shown it (none for a hidden person). */
+export const imageOf = (people: People, id: string): string | null => people.view.imageOf(id, people.get(id)?.image ?? null)
+
+/** A person as a people list shows them: the email withheld in privacy mode (null), plus the @handle that reaches them. */
+export type ShownPerson = Omit<Person, 'email'> & { email: string | null; handle: string }
+
+/**
+ * A people list (the directory, pickers, a conversation's members) as the viewer is shown it: in
+ * privacy mode hidden people are left out, every email is null and a nameless person reads as the
+ * rule's "Unnamed person" (there is no email left to fall back on). Off: everyone, unchanged. Each
+ * carries `handle` (mentionHandleOf, from the real address): what the @ suggestions insert.
+ */
+export function presentPeople(view: ModulePrivacyView, list: readonly Person[]): ShownPerson[] {
+  const handles = new Map(list.map((p) => [p.id, mentionHandleOf(p)]))
+  return view.presentPeople(list).map((p) => ({
+    ...p,
+    name: view.on && !p.name.trim() ? view.displayName({ id: p.id, name: p.name }) : p.name,
+    handle: handles.get(p.id)!,
+  }))
+}
+
+/**
+ * The hidden people a viewer meets on content (a DM partner, an author), as content shows them:
+ * "Hidden person", no picture. The page's name lookup reads them so they never read as former members.
+ */
+export function hiddenPeople(view: ModulePrivacyView, list: readonly Person[]): Array<{ id: string; name: string; image: null; kind: 'human' | 'coworker' }> {
+  return list.filter((p) => view.isHidden(p.id)).map((p) => ({ id: p.id, name: view.displayName({ id: p.id, name: p.name }), image: null, kind: p.kind ?? 'human' }))
 }
 
 /** Raster images the browser shows inline (SVG is never inlined: active content). */
@@ -177,9 +218,9 @@ export const isInlineImage = (mime: string) => /^image\/(png|jpe?g|gif|webp|avif
 const isAudio = (mime: string) => /^audio\//i.test(mime)
 
 /** DTOs for a batch of messages: thread stats, reactions and attachments loaded once. */
-export async function messageDtos(d: MessagesDeps, ms: Message[], people?: People): Promise<MessageDto[]> {
+export async function messageDtos(d: MessagesDeps, ms: Message[], people: People): Promise<MessageDto[]> {
   if (ms.length === 0) return []
-  const map = people ?? (await peopleById(d))
+  const map = people
   const ids = ms.map((m) => m.id)
   const quotedIds = [...new Set(ms.flatMap((m) => (m.replyToId ? [m.replyToId] : [])))]
   const [stats, reactions, files, originals] = await Promise.all([
@@ -219,7 +260,7 @@ export async function messageDtos(d: MessagesDeps, ms: Message[], people?: Peopl
       conversationId: m.conversationId,
       authorId: m.authorId,
       authorName: displayName(map, m.authorId),
-      authorImage: map.get(m.authorId)?.image ?? null,
+      authorImage: imageOf(map, m.authorId),
       authorKind: map.get(m.authorId)?.kind ?? 'human',
       body: deleted ? '' : m.body,
       createdAt: m.createdAt.toISOString(),
@@ -254,7 +295,7 @@ export async function messageDtos(d: MessagesDeps, ms: Message[], people?: Peopl
   })
 }
 
-export async function messageDto(d: MessagesDeps, m: Message, people?: People): Promise<MessageDto> {
+export async function messageDto(d: MessagesDeps, m: Message, people: People): Promise<MessageDto> {
   return (await messageDtos(d, [m], people))[0]
 }
 
@@ -272,7 +313,7 @@ export async function conversationTitle(
 ): Promise<string> {
   if (c.kind !== 'dm') return c.name ?? ''
   if (c.name) return c.name
-  const map = people ?? (await peopleById(d))
+  const map = people ?? (await peopleById(d, userId))
   const others = (memberIds ?? (await d.store.memberIds(c.id))).filter((u) => u !== userId)
   return others.length === 0 ? 'Just you' : others.map((u) => displayName(map, u)).join(', ')
 }
@@ -298,7 +339,7 @@ export async function summarize(
 
 /** Channels the person may see, then their DMs, each with its unread count. */
 export async function listConversations(d: MessagesDeps, userId: string): Promise<ConversationSummary[]> {
-  const people = await peopleById(d)
+  const people = await peopleById(d, userId)
   const channels: Conversation[] = []
   for (const c of await d.store.listChannels()) {
     if (!c.archived && (await canUse(d, userId, c))) channels.push(c)
@@ -333,7 +374,7 @@ export async function createChannel(
   if (!(await d.directory.role(actorId))) throw new MessagesError('forbidden', 'only members can create channels')
   const name = normalizeChannelName(input.name)
   if (await d.store.findChannelByName(name)) throw new MessagesError('conflict', `#${name} already exists`)
-  const people = await peopleById(d)
+  const people = await peopleById(d, actorId)
   const userIds = [...new Set(input.userIds ?? [])].filter((u) => u !== actorId)
   const unknown = userIds.filter((u) => !people.has(u))
   if (unknown.length > 0) throw new MessagesError('invalid', `unknown people: ${unknown.join(', ')}`)
@@ -394,7 +435,7 @@ export const dmKeyOf = (userIds: readonly string[]) => [...new Set(userIds)].sor
 
 /** Opens the DM for exactly this member set (the actor included), creating it once. */
 export async function openDm(d: MessagesDeps, actorId: string, otherIds: string[]): Promise<ConversationSummary> {
-  const people = await peopleById(d)
+  const people = await peopleById(d, actorId)
   if (!people.has(actorId)) throw new MessagesError('forbidden', 'only members can send direct messages')
   const memberIds = [...new Set([actorId, ...otherIds])]
   if (memberIds.length < 2) throw new MessagesError('invalid', 'pick at least one other person')
@@ -533,7 +574,7 @@ export async function postMessage(
   if (!parent) await d.store.setLastRead(c.id, actorId, m.createdAt)
   await d.store.appendEvent({ kind: 'message.created', conversationId: c.id, messageId: m.id, userId: null })
   if (recordings.length > 0) startVoiceSummary(d, m.id)
-  const people = await peopleById(d)
+  const people = await peopleById(d, actorId)
   return {
     message: await messageDto(d, m, people),
     conversation: c,
@@ -569,10 +610,12 @@ export type MemberRef = { id: string; name: string }
 /** The conversation's members (everyone who may read it; but the sharer) the Drive would not let open the file. */
 export async function membersWithoutFileAccess(d: MessagesDeps, c: Conversation, fileId: string, sharerId: string): Promise<MemberRef[]> {
   const drive = requireDrive(d)
+  const people = await peopleById(d, sharerId)
   const out: MemberRef[] = []
-  for (const p of await conversationMembers(d, sharerId, c.id)) {
+  // A people list shown to the sharer: hidden people (privacy mode) are left out, names never fall back to an email.
+  for (const p of people.view.visiblePeople(await conversationMembers(d, sharerId, c.id))) {
     if (p.id === sharerId) continue
-    if (!(await drive.fileInfo(p.id, fileId))) out.push({ id: p.id, name: p.name.trim() || p.email })
+    if (!(await drive.fileInfo(p.id, fileId))) out.push({ id: p.id, name: displayName(people, p.id) })
   }
   return out.sort((a, b) => a.name.localeCompare(b.name))
 }
@@ -652,7 +695,8 @@ export async function conversationFolder(d: MessagesDeps, actorId: string, c: Co
   let grants: GrantInput[]
   if (c.kind === 'dm') {
     const memberIds = await d.store.memberIds(c.id)
-    const people = await peopleById(d)
+    // The members' names as the creator is shown them: a hidden person (privacy mode) is never written into the Drive.
+    const people = await peopleById(d, actorId)
     name = `DM · ${memberIds.map((u) => displayName(people, u)).sort().join(', ')}`.slice(0, 200)
     grants = memberIds.map((userId) => ({ subject: { kind: 'user', userId }, level: 'edit' }))
   } else {
@@ -732,12 +776,13 @@ export async function listMessages(
   conversationId: string,
   opts: { beforeId?: string | null; limit?: number } = {},
 ): Promise<MessagePage> {
-  return messagePage(d, await visible(d, actorId, conversationId), opts)
+  return messagePage(d, actorId, await visible(d, actorId, conversationId), opts)
 }
 
-/** A page of `c` — callers have already decided the reader may see it. */
+/** A page of `c` — callers have already decided the reader (`readerId`; null: no person, a company-wide read) may see it. */
 export async function messagePage(
   d: MessagesDeps,
+  readerId: string | null,
   c: Conversation,
   opts: { beforeId?: string | null; limit?: number } = {},
 ): Promise<MessagePage> {
@@ -751,7 +796,7 @@ export async function messagePage(
   const rows = await d.store.listMessagesBefore(c.id, before, limit + 1)
   return {
     hasMore: rows.length > limit,
-    messages: await messageDtos(d, rows.slice(0, limit).reverse()),
+    messages: await messageDtos(d, rows.slice(0, limit).reverse(), await peopleById(d, readerId)),
   }
 }
 
@@ -764,12 +809,12 @@ export async function listThread(
   const parent = isId(parentId) ? await d.store.getMessage(parentId) : null
   if (!parent || parent.parentId !== null) throw new MessagesError('not_found', 'message not found')
   await visible(d, actorId, parent.conversationId)
-  const people = await peopleById(d)
+  const people = await peopleById(d, actorId)
   const [p, ...replies] = await messageDtos(d, [parent, ...(await d.store.listReplies(parent.id))], people)
   return { parent: p, replies }
 }
 
-/** Toggles the actor's reaction; returns the message as everyone now sees it. */
+/** Toggles the actor's reaction; returns the message as the actor now sees it. */
 export async function toggleReaction(d: MessagesDeps, actorId: string, messageId: string, emoji: string): Promise<MessageDto> {
   if (!isSingleEmoji(emoji)) throw new MessagesError('invalid', 'a reaction is one emoji')
   const m = isId(messageId) ? await d.store.getMessage(messageId) : null
@@ -777,11 +822,20 @@ export async function toggleReaction(d: MessagesDeps, actorId: string, messageId
   await visible(d, actorId, m.conversationId, 'edit')
   await d.store.toggleReaction(m.id, actorId, emoji, now(d))
   await d.store.appendEvent({ kind: 'message.reacted', conversationId: m.conversationId, messageId: m.id, userId: actorId })
-  return messageDto(d, m)
+  return messageDto(d, m, await peopleById(d, actorId))
 }
 
 /**
- * Who is in a conversation (the header's member count and avatars): a DM's
+ * Who is in a conversation as the actor is shown it (the header's member count and avatars, the @
+ * suggestions, messages.members): conversationMembers through privacy mode (presentPeople).
+ */
+export async function shownConversationMembers(d: MessagesDeps, actorId: string, conversationId: string): Promise<ShownPerson[]> {
+  const [members, view] = await Promise.all([conversationMembers(d, actorId, conversationId), d.privacy.forViewer(actorId)])
+  return presentPeople(view, members)
+}
+
+/**
+ * Who is in a conversation (raw: who may act, call members; people see shownConversationMembers): a DM's
  * participants; for a channel, every member who may read it (a public
  * channel = everyone; a private one = its people and groups, plus owner/admin).
  * Each carries `handle`, the @token that reaches them (the composer's @
@@ -925,5 +979,6 @@ export async function postCallLine(d: MessagesDeps, input: CallLineInput): Promi
   }
   if (!(await d.store.insertCallLine(m))) return null
   await d.store.appendEvent({ kind: 'message.created', conversationId: c.id, messageId: m.id, userId: null })
-  return messageDto(d, m)
+  // As the call's author is shown it (the caller acts for them).
+  return messageDto(d, m, await peopleById(d, input.authorId))
 }

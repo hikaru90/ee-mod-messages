@@ -4,7 +4,7 @@ import type { AttachmentPort, ChatImagePort, DriveFileInfo, MessageDto, Messages
 import type { Conversation, Directory } from './store'
 import type { DriveFilesPort } from './drive-port'
 import { drizzle } from 'drizzle-orm/postgres-js'
-import { accessOf, assertSourceScripts, auditOf, authOf, backgroundOf, chatImagesOf, directoryOf, embeddingsOf } from 'eigen-sdk/official'
+import { accessOf, assertSourceScripts, auditOf, authOf, backgroundOf, chatImagesOf, directoryOf, embeddingsOf, privacyOf } from 'eigen-sdk/official'
 import { liveAccessPort } from './access-port'
 import { messagesContext } from './context'
 import { dbMessagesStore, MESSAGES_NOTIFY_CHANNEL, type MessagesDb } from './db-store'
@@ -166,6 +166,7 @@ export function messagesDeps(ctx: OfficialModuleContext = messagesContext()): Pr
         },
       ),
       directory: liveDirectory(ctx),
+      privacy: privacyOf(ctx),
       audit: liveAudit(ctx),
       drive: liveAttachmentPort(ctx),
       images: liveImages(ctx),

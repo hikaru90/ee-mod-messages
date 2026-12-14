@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { memoryAccess } from 'eigen-sdk/official/test-kernel'
 import { accessPortFrom } from './access-port'
-import { MemoryDirectory, MemoryMessagesStore } from './memory-store'
+import { MemoryDirectory, MemoryMessagesStore, MemoryPrivacy } from './memory-store'
 import { createChannel, listConversations, listMessages, postMessage, type MessagesDeps } from './service'
 
 /**
@@ -29,7 +29,7 @@ async function realAccessFixture() {
     access,
     listGroups: async () => [{ id: 'leads', name: 'Leads', memberIds: ['dana'] }],
   })
-  const deps: MessagesDeps = { store, access: port, directory }
+  const deps: MessagesDeps = { store, access: port, directory, privacy: new MemoryPrivacy(directory) }
   return { deps, access, audit: access.audit }
 }
 

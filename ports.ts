@@ -1,7 +1,7 @@
 import type { MessagesDeps } from './service'
 import type { MessagesCallContexts, MessagesCallLog, MessagesChat, MessagesLive } from './published/ports'
 import { mentionsOf } from './mentions'
-import { canUse, conversationMembers, isId, listConversations, listMessages, listThread, postCallLine, usableAmong } from './service'
+import { canUse, conversationMembers, displayName, isId, listConversations, listMessages, listThread, peopleById, postCallLine, usableAmong } from './service'
 import { typingBoard } from './typing'
 
 /**
@@ -60,11 +60,12 @@ export function callContextsFromMessages(load: () => Promise<MessagesDeps>): Mes
       const found = await conversation(kind, id)
       // Starting a call is like posting: archived channels and read-only members cannot.
       if (!found || !(await canUse(found.d, actorId, found.c, 'edit'))) return null
-      const members = await conversationMembers(found.d, actorId, found.c.id)
+      const [members, people] = await Promise.all([conversationMembers(found.d, actorId, found.c.id), peopleById(found.d, actorId)])
+      // The call's title as the caller is shown the DM's people (privacy mode: "Hidden person", never an email).
       const title =
         found.c.kind === 'channel'
           ? `#${found.c.name}`
-          : members.map((p) => p.name.trim() || p.email).join(', ')
+          : members.map((p) => displayName(people, p.id)).join(', ')
       return { title, memberIds: members.map((p) => p.id) }
     },
     async isMember(userId, kind, id) {

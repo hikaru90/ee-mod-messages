@@ -87,7 +87,7 @@
                   />{/if}</span
               >
               <span class="block truncate text-xs text-muted-foreground"
-                >{p.kind === 'coworker' ? msg.coworkers_ai_mark_title() : p.email} · {presenceLabel(
+                >{#if p.kind === 'coworker'}{msg.coworkers_ai_mark_title()} · {:else if p.email}{p.email} · {/if}{presenceLabel(
                   presenceFor(p.id),
                   now,
                 )}</span

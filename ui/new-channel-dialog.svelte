@@ -125,7 +125,7 @@
                 />
               </span>
               <span class="min-w-0 truncate">{personLabel(p)}</span>
-              <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{p.email}</span>
+              <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{p.email ?? ''}</span>
             </label>
           {/each}
         </div>

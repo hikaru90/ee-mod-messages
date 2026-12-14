@@ -20,7 +20,7 @@ import type { Mention } from './published/ports'
 export async function mentionsOf(d: MessagesDeps, userId: string): Promise<Mention[]> {
   const rows = (await d.store.mentionsOf(userId, MENTIONS_LIMIT)).filter((m) => m.authorId !== userId)
   if (rows.length === 0) return []
-  const people = await peopleById(d)
+  const people = await peopleById(d, userId)
   const seen = new Map<string, Conversation | null>()
   const out: Mention[] = []
   for (const m of rows) {

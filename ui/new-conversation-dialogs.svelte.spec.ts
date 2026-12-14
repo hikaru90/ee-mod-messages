@@ -70,3 +70,29 @@ for (const [label, w, h] of [
     })
   })
 }
+
+// Privacy mode withholds every email (null): the pickers show the name and presence, never "null".
+describe('new conversation dialogs in privacy mode (no emails)', () => {
+  const withheld = [
+    { id: 'a', name: 'Ada Shown', email: null },
+    { id: 'b', name: 'Ben Shown', email: null },
+  ]
+
+  it('"New message" lists each person by name with their presence, no address', async () => {
+    render(NewDmDialog, { open: true, candidates: withheld, presenceFor, now, onsubmit: vi.fn() })
+    const dialog = page.getByTestId('messages-dm-dialog')
+    await expect.element(dialog).toBeVisible()
+    expect(dialog.element().textContent).toContain('Ada Shown')
+    expect(dialog.element().textContent).not.toContain('null')
+    expect(dialog.element().textContent).not.toMatch(/ · .* · /)
+  })
+
+  it('"New channel" lists each person by name, no address', async () => {
+    render(NewChannelDialog, { open: true, channelPrivate: true, people: withheld, groups: [], presenceFor, now, onsubmit: vi.fn() })
+    const rows = page.getByTestId('channel-invite-person')
+    await expect.element(rows.first()).toBeVisible()
+    const texts = rows.elements().map((r) => r.textContent ?? '')
+    expect(texts.map((t) => t.includes('Ada Shown') || t.includes('Ben Shown'))).toEqual([true, true])
+    for (const t of texts) expect(t).not.toMatch(/null|@/)
+  })
+})

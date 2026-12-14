@@ -65,7 +65,7 @@ export class MessagesHub {
     if (!event.messageId || !(event.kind in ACTIONS)) return null
     const m = await d.store.getMessage(event.messageId)
     if (!m) return null
-    const people = await peopleById(d)
+    const people = await peopleById(d, userId)
     const parentRow = m.parentId ? await d.store.getMessage(m.parentId) : null
     const [message, parent] = await messageDtos(d, parentRow ? [m, parentRow] : [m], people)
     return {

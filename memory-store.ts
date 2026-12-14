@@ -1,4 +1,5 @@
 import { THREAD_REPLIERS, type Attachment, type CallSummary, type Conversation, type Directory, type Message, type MessageEvent, type MessagesStore, type NewEvent, type Person, type Reaction, type ThreadStats } from './store'
+import type { ModulePrivacy, ModulePrivacyView } from 'eigen-sdk/official'
 
 type MemberRow = { lastReadAt: Date | null; viewingAt: Date | null; pushedAt?: Date | null }
 
@@ -282,4 +283,50 @@ export class MemoryDirectory implements Directory {
   async role(userId: string) {
     return this.roles.get(userId) ?? null
   }
+}
+
+/**
+ * Privacy mode in memory (tests): the core's rule ($lib/server/privacy/rule.ts privacyView) over a
+ * directory's people, with its English labels. Off by default; a spec switches it on with the user
+ * ids an admin keeps shown. Read fresh for every viewer, as the core's ctx.privacy is.
+ */
+export class MemoryPrivacy implements ModulePrivacy {
+  on = false
+  shownUserIds: string[] = []
+  constructor(private readonly directory: Directory) {}
+
+  async forViewer(viewerId: string | null): Promise<ModulePrivacyView> {
+    if (!this.on) return PRIVACY_OFF
+    const shown = new Set(this.shownUserIds)
+    const people = await this.directory.listPeople()
+    const hidden = new Set(people.filter((p) => (p.kind ?? 'human') === 'human' && !shown.has(p.id) && p.id !== viewerId).map((p) => p.id))
+    const isHidden = (id: string) => hidden.has(id)
+    return {
+      on: true,
+      isHidden,
+      presentPeople: <T extends { id: string; email: string }>(list: readonly T[]) =>
+        list.filter((p) => !isHidden(p.id)).map((p) => ({ ...p, email: null }) as Omit<T, 'email'> & { email: string | null }),
+      visiblePeople: (list) => list.filter((p) => !isHidden(p.id)),
+      displayName: (person) => (isHidden(person.id) ? HIDDEN_PERSON : person.name?.trim() || UNNAMED_PERSON),
+      maskNames: (names) => new Map([...names].map(([id, name]): [string, string] => [id, isHidden(id) ? HIDDEN_PERSON : name])),
+      imageOf: (id, image) => (isHidden(id) ? null : image),
+      maskPerson: (person) =>
+        isHidden(person.id) ? { ...person, name: HIDDEN_PERSON, ...(person.image === undefined ? {} : { image: null }) } : person,
+    }
+  }
+}
+
+export const HIDDEN_PERSON = 'Hidden person'
+export const UNNAMED_PERSON = 'Unnamed person'
+
+/** The rule with privacy mode off: every helper returns what it was given (the core's PRIVACY_OFF). */
+const PRIVACY_OFF: ModulePrivacyView = {
+  on: false,
+  isHidden: () => false,
+  presentPeople: <T extends { id: string; email: string }>(list: readonly T[]) => list.map((p) => p as Omit<T, 'email'> & { email: string | null }),
+  visiblePeople: (list) => [...list],
+  displayName: (person) => person.name || person.email || '',
+  maskNames: (names) => new Map(names),
+  imageOf: (_id, image) => image,
+  maskPerson: (person) => person,
 }

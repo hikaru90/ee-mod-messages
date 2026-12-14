@@ -5,9 +5,9 @@ import type { OfficialModuleContext } from 'eigen-sdk/official'
 import { bindTestPageActions, bindTestPageHost, officialTestContext } from 'eigen-sdk/official/test-kernel'
 import { bindMessagesContext } from './context'
 import { FakeAccessPort, levelSatisfies, type AccessLevel, type GrantInput } from './access-port'
-import { MemoryDirectory, MemoryMessagesStore } from './memory-store'
+import { MemoryDirectory, MemoryMessagesStore, MemoryPrivacy } from './memory-store'
 
-/** Owner + two members, a fake access port and a ticking clock. */
+/** Owner + two members, a fake access port, privacy mode (off until a spec switches it on) and a ticking clock. */
 export function fixture() {
   const store = new MemoryMessagesStore()
   const access = new FakeAccessPort()
@@ -24,16 +24,18 @@ export function fixture() {
     directory.roles.set(id, role)
     access.roles.set(id, role)
   }
+  const privacy = new MemoryPrivacy(directory)
   let t = Date.UTC(2026, 10, 3, 9, 0, 0)
   let n = 0
   const deps: MessagesDeps = {
     store,
     access,
     directory,
+    privacy,
     now: () => new Date((t += 1000)),
     newId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
   }
-  return { store, access, directory, deps }
+  return { store, access, directory, privacy, deps }
 }
 
 /**

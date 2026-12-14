@@ -47,7 +47,6 @@
     type VoiceRecording,
   } from 'eigen-sdk/official/ui'
   import { m as msg } from '../../ui/m'
-  import { mentionNamesOf } from 'eigen-sdk/official/published/coworkers/handle'
   import type { ReplyQuote as Quote } from '../../quote'
   import { ResumableStream } from '../../published/resumable-stream'
   import type { PageProps } from 'eigen-sdk/official/ui/types'
@@ -55,6 +54,7 @@
   import ConversationSearch, { type SearchHitView, type SearchResultView } from '../../ui/conversation-search.svelte'
   import DmQuestions, { type DmQuestion } from '../../ui/dm-questions.svelte'
   import { createDrafts } from '../../ui/drafts'
+  import { personLabel } from '../../ui/new-conversation'
   import FileKindIcon from '../../ui/file-kind-icon.svelte'
   import MessageComposer from '../../ui/message-composer.svelte'
   import MessageRow, { type RowPerson } from '../../ui/message-row.svelte'
@@ -98,11 +98,14 @@
    */
   let { data }: { data: PageProps<typeof load>['data'] } = $props()
 
-  /** kind: a person or an AI co-worker (plan/phase-ai-coworkers.md §6: shown with the AI mark). */
+  /**
+   * kind: a person or an AI co-worker (plan/phase-ai-coworkers.md §6: shown with the AI mark).
+   * email: null while privacy mode withholds it.
+   */
   type Person = {
     id: string
     name: string
-    email: string
+    email: string | null
     image?: string | null
     kind?: 'human' | 'coworker'
   }
@@ -217,14 +220,15 @@
   const channels = $derived(conversations.filter((c) => c.kind === 'channel'))
   const dms = $derived(conversations.filter((c) => c.kind === 'dm'))
   const days = $derived(groupByDay(messages, now))
-  const people = $derived(data.people as Person[])
-  const peopleById = $derived(new Map(people.map((p) => [p.id, p])))
+  const people = $derived(data.people)
+  /** Names on content: the people shown, plus hidden people (privacy mode) as "Hidden person" — never "Former member". */
+  const peopleById = $derived(new Map<string, Person>([...data.hiddenPeople, ...people].map((p) => [p.id, { email: null, ...p }])))
   const others = $derived(people.filter((p) => p.id !== data.me))
   /** Who the composers' @ suggestions offer: the open conversation's members, each by the handle that reaches them. */
   const mentionables = $derived<Mentionable[]>(
     (members ?? []).map((p) => ({
       id: p.id,
-      name: p.name.trim() || p.email,
+      name: personLabel(p),
       handle: p.handle,
       kind: p.kind ?? 'human',
       image: p.image ?? null,
@@ -262,18 +266,15 @@
 
   /** @mention highlighting: people's full and first names, a co-worker's @handle; yours marked as "me". */
   const mentions = $derived({
-    names: people.flatMap(mentionNamesOf),
-    me: (() => {
-      const mine = peopleById.get(data.me)
-      return mine ? mentionNamesOf(mine) : []
-    })(),
+    names: people.flatMap((p) => p.mentionNames),
+    me: people.find((p) => p.id === data.me)?.mentionNames ?? [],
   })
 
   const rowPerson = (id: string): RowPerson => {
     const p = peopleById.get(id)
     return {
       id,
-      name: p ? p.name.trim() || p.email : formerMemberLabel(),
+      name: p ? personLabel(p) : formerMemberLabel(),
       image: p?.image ?? null,
       kind: p?.kind ?? 'human',
     }
@@ -1058,7 +1059,7 @@
   let dmError = $state<PageError | null>(null)
   const dmCandidates = $derived(
     others.filter((p) =>
-      `${p.name} ${p.email}`.toLowerCase().includes(dmFilter.trim().toLowerCase()),
+      `${p.name} ${p.email ?? ''}`.toLowerCase().includes(dmFilter.trim().toLowerCase()),
     ),
   )
 
@@ -1085,7 +1086,6 @@
     }
   }
 
-  const personLabel = (p: { name: string; email: string }) => p.name.trim() || p.email
   const membersLabel = (n: number) => (n === 1 ? msg.messages_page_members_one({ count: n }) : msg.messages_page_members_many({ count: n }))
   const placeholder = $derived(
     selected
