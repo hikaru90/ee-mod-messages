@@ -568,8 +568,12 @@
   .brain-sent {
     background: linear-gradient(to right, color-mix(in oklab, var(--tone-yellow) 14%, transparent), transparent 75%);
   }
+  /* Pasted code keeps its indentation: spaces and tabs the author typed are shown as typed
+     (Markdown keeps them in the markup; HTML's default whitespace collapsing dropped them). */
   .message-body :global(p) {
     margin: 0;
+    white-space: pre-wrap;
+    tab-size: 4;
   }
   /* "(edited)" sits on the last line of a plain message, like Slack. */
   .message-body :global(p:last-of-type) {
@@ -599,6 +603,8 @@
     color: var(--destructive);
   }
   .message-body :global(pre) {
+    white-space: pre;
+    tab-size: 4;
     overflow-x: auto;
     border: 1px solid color-mix(in oklab, currentColor 12%, transparent);
     border-radius: 0.375rem;

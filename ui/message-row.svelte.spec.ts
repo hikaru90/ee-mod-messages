@@ -378,4 +378,11 @@ describe('message-row.svelte — the author’s line breaks (Contribute: "übern
   it('an edited message keeps its empty lines, with "(edited)" on the last line', () => {
     expect(lines('Hallo\n\nwie geht’s?', { editedAt: '2026-11-04T09:05:00.000Z' })).toBe(3)
   })
+
+  it('code keeps its indentation on screen: code blocks render pre, text lines keep leading spaces', async () => {
+    render(MessageRow, props({ message: { ...base, body: '```\nif (x) {\n\treturn 1\n}\n```\nfunction a() {\n    return 1\n}' } }))
+    const body = page.getByTestId('messages-body').element()
+    expect(getComputedStyle(body.querySelector('pre')!).whiteSpace).toBe('pre')
+    expect(getComputedStyle(body.querySelector('p')!).whiteSpace).toBe('pre-wrap')
+  })
 })

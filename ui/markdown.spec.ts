@@ -95,4 +95,11 @@ describe('renderMessageMarkdown — the author’s line breaks', () => {
     expect(renderMessageMarkdown('a\n\n\n')).toBe('<p>a</p>\n')
     expect(renderMessageMarkdown('```\nx\n\n\ny\n```')).toBe('<pre><code>x\n\n\ny\n</code></pre>\n')
   })
+
+  it('pasted code keeps its indentation: fenced blocks verbatim (tabs too), unfenced lines keep their leading spaces', () => {
+    expect(renderMessageMarkdown('```\nfunction a() {\n\tif (x) {\n\t\treturn 1\n\t}\n}\n```')).toBe(
+      '<pre><code>function a() {\n\tif (x) {\n\t\treturn 1\n\t}\n}\n</code></pre>\n',
+    )
+    expect(renderMessageMarkdown('function a() {\n    return 1\n}')).toBe('<p>function a() {<br>    return 1<br>}</p>\n')
+  })
 })
