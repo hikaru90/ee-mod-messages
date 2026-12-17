@@ -89,6 +89,11 @@ function makeMarked(mentions?: MentionOptions): Marked {
       html({ text }) {
         return escapeHtml(text)
       },
+      // Pasted code keeps its indentation: marked (18.4) folds the next line's leading spaces/tabs
+      // into the line break's raw ("\n    "); give them back after the <br> (only whitespace there).
+      br({ raw }) {
+        return `<br>${raw.slice(raw.lastIndexOf('\n') + 1)}`
+      },
     },
     extensions: [blankLines],
   })
