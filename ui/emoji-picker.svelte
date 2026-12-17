@@ -255,7 +255,7 @@
         {/if}
       {/each}
     </div>
-    <p class="sr-only" aria-live="polite">{searching ? `${results.length} emoji found` : ''}</p>
+    <p class="sr-only" aria-live="polite">{searching ? m.messages_emoji_found({ count: results.length }) : ''}</p>
   {/if}
 </div>
 

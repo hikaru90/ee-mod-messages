@@ -17,7 +17,7 @@
   import { tick } from 'svelte'
   import { resolve, UserAvatar, AiMark } from 'eigen-sdk/official/ui'
   import { m as msg } from './m'
-  import { callLineLabel } from 'eigen-sdk/official/published/calls/format'
+  import { durationLabel, type CallLine } from 'eigen-sdk/official/published/calls/format'
   import EmojiPicker from './emoji-picker.svelte'
   import FileLinkCard from './file-link-card.svelte'
   import { renderMessageMarkdown, type MentionOptions } from './markdown'
@@ -186,6 +186,13 @@
     }
   }
 
+  /** A call line in the UI language (the published callLineLabel's words, translated here). */
+  const callLineText = (line: CallLine): string =>
+    line.outcome === 'ended'
+      ? msg.messages_call_line_ended({ duration: durationLabel(line.durationSeconds ?? 0) })
+      : line.outcome === 'missed'
+        ? msg.messages_call_line_missed()
+        : msg.messages_call_line_declined()
   const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
   const fullFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'short' })
   const at = $derived(new Date(m.createdAt))
@@ -290,7 +297,7 @@
         data-outcome={m.call.outcome}
       >
         {#if answered}<Phone class="size-4 text-muted-foreground" aria-hidden="true" />{:else}<PhoneMissed class="size-4" aria-hidden="true" />{/if}
-        {callLineLabel(m.call)}
+        {callLineText(m.call)}
       </p>
     {:else if editing}
       <MessageEdit body={m.body} onsave={(b) => onsaveedit?.(b)} oncancel={() => oncanceledit?.()} />

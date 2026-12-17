@@ -51,7 +51,7 @@
         <Input
           id="channel-name"
           bind:value={channelName}
-          placeholder="general"
+          placeholder={m.messages_channel_name_placeholder()}
           required
           maxlength={80}
         />
