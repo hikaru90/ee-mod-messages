@@ -11,7 +11,7 @@ import { MessagesError, uploadAttachments } from '../../../../../../service'
  * { uploaded, errors } — then post the message with the uploaded fileIds.
  */
 export const POST: RequestHandler = ({ locals, params, request }) =>
-  messagesRoute(locals.user, 'Uploading attachments (/api/messages)', async (userId, d) => {
+  messagesRoute({ request, locals }, 'Uploading attachments (/api/messages)', async (userId, d) => {
     const http = httpOf(messagesContext())
     let form: FormData
     try {
@@ -19,7 +19,7 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
     } catch (err) {
       // The body stopped sending for 30 s (incident 2026-12-03): aborted, 408 with the sentence.
       if (http.isStalled(err)) return http.stalledResponse()
-      throw new MessagesError('invalid', 'send the files as a multipart form')
+      throw new MessagesError('invalid', 'messages_error_send_the_files_as_a_multipart')
     }
     const files = form.getAll('file').filter((f): f is File => f instanceof File)
     return uploadAttachments(

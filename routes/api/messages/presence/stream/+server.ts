@@ -14,7 +14,7 @@ import { MessagesError } from '../../../../../service'
  * only (403 otherwise); the CLI's read is messages.presence.
  */
 export const GET: RequestHandler = ({ locals, request }) =>
-  messagesRoute(locals.user, 'Opening the live presence feed (/api/messages)', async (userId, d) => {
+  messagesRoute({ request, locals }, 'Opening the live presence feed (/api/messages)', async (userId, d) => {
     const presence = () => presenceOf(messagesContext()).tracker()
     const [{ coworkerPresenceVia }, { liveWhereDrive }, { typingBoard }] = await Promise.all([
       import('../../../../../coworker-presence'),
@@ -22,6 +22,6 @@ export const GET: RequestHandler = ({ locals, request }) =>
       import('../../../../../typing'),
     ])
     const feed = await presenceStreamFor(d, presence, userId, coworkerPresenceVia(typingBoard()), await liveWhereDrive())
-    if (!feed) throw new MessagesError('forbidden', 'only members of the company see presence')
+    if (!feed) throw new MessagesError('forbidden', 'messages_error_only_members_of_the_company_see')
     return presenceStreamResponse(feed, userId, request.signal)
   })

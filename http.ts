@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit'
-import { pageHost, pageRefusal } from 'eigen-sdk/official'
+import { pageHost, pageRefusal, readerLocale, type ReaderRequestEvent } from 'eigen-sdk/official'
+import { messagesMessages } from './messages'
 import { MessagesError, type MessagesDeps, type VoiceClipInput } from './service'
 
 /**
@@ -18,16 +19,20 @@ const STATUS: Record<MessagesError['code'], number> = {
 }
 
 export async function messagesRoute(
-  user: { id: string } | null | undefined,
+  event: ReaderRequestEvent & { locals: App.Locals },
   attempted: string,
   run: (userId: string, deps: MessagesDeps) => Promise<unknown>,
 ): Promise<Response> {
-  if (!user) return json(pageRefusal('sign in first', { attempted }), { status: 401 })
+  const user = event.locals.user
+  if (!user)
+    return json(pageRefusal(messagesMessages.t('messages_error_sign_in_first', await readerLocale(event)), { attempted }), { status: 401 })
   try {
     const { messagesDeps } = await import('./live')
     const out = await run(user.id, await messagesDeps())
     return out instanceof Response ? out : json(out ?? { ok: true })
-  } catch (err) {
+  } catch (caught) {
+    let err = caught
+    if (err instanceof MessagesError) err = err.in(await readerLocale(event))
     const report = pageHost().errorReport(err, {
       attempted,
       plain: (e) => (e instanceof Error ? e.message : String(e)),
@@ -47,13 +52,13 @@ export async function readJson(request: Request): Promise<Record<string, unknown
   } catch {
     // fall through
   }
-  throw new MessagesError('invalid', 'expected a JSON object body')
+  throw new MessagesError('invalid', 'messages_error_expected_a_json_object_body')
 }
 
 export function stringList(v: unknown, field: string): string[] {
   if (v === undefined || v === null) return []
   if (!Array.isArray(v) || v.some((x) => typeof x !== 'string')) {
-    throw new MessagesError('invalid', `${field} must be a list of ids`)
+    throw new MessagesError('invalid', 'messages_error_must_be_a_list_of_ids', { field })
   }
   return v as string[]
 }
@@ -68,7 +73,7 @@ export function voiceClipList(v: unknown): VoiceClipInput[] {
       const { fileId, durationMs } = x as Record<string, unknown>
       return typeof fileId === 'string' && typeof durationMs === 'number'
     })
-  if (!ok) throw new MessagesError('invalid', 'voiceClips must be a list of { fileId, durationMs }')
+  if (!ok) throw new MessagesError('invalid', 'messages_error_voiceclips_must_be_a_list_of')
   return (v as VoiceClipInput[]).map(({ fileId, durationMs }) => ({ fileId, durationMs }))
 }
 

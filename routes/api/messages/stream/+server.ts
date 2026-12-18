@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit'
-import { presenceOf } from 'eigen-sdk/official'
+import { presenceOf, readerLocale } from 'eigen-sdk/official'
+import { messagesMessages } from '../../../../messages'
 import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { messagesStreamResponse, parseLastEventId } from '../../../../hub'
 
@@ -14,7 +15,8 @@ import { messagesStreamResponse, parseLastEventId } from '../../../../hub'
  * connect, the id the page loaded at).
  */
 export const GET: RequestHandler = async ({ locals, request, url }) => {
-  if (!locals.user) return json({ error: 'sign in first' }, { status: 401 })
+  if (!locals.user)
+    return json({ error: messagesMessages.t('messages_error_sign_in_first', await readerLocale({ request, locals })) }, { status: 401 })
   const { messagesDeps, messagesHub, liveWhereDrive } = await import('../../../../live')
   const { presenceStreamFor } = await import('../../../../presence')
   const [hub, d] = await Promise.all([messagesHub(), messagesDeps()])

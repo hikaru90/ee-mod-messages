@@ -5,13 +5,13 @@ import { MessagesError, setViewing } from '../../../../service'
 /** Heartbeat { conversationId | null }: suppresses push while the person is looking at it. */
 export const POST: RequestHandler = ({ locals, request }) =>
   messagesRoute(
-    locals.user,
+    { request, locals },
     'Telling the server which conversation is open (/api/messages)',
     async (userId, d) => {
       const b = await readJson(request)
       const id = b.conversationId
       if (id !== null && typeof id !== 'string')
-        throw new MessagesError('invalid', 'conversationId must be an id or null')
+        throw new MessagesError('invalid', 'messages_error_conversationid_must_be_an_id_or')
       await setViewing(d, userId, id)
     },
   )

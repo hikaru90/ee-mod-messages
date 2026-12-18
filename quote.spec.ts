@@ -23,9 +23,9 @@ describe('attachmentMarker (what a quote says about the files)', () => {
     expect(attachmentMarker([])).toBeNull()
   })
 
-  it('an audio file is a voice message; an image a photo; anything else the file name', () => {
-    expect(attachmentMarker([{ name: 'clip.webm', mime: 'audio/webm' }])).toEqual({ kind: 'voice', label: 'Voice message', count: 1 })
-    expect(attachmentMarker([{ name: 'a.png', mime: 'image/png' }])).toEqual({ kind: 'image', label: 'Photo', count: 1 })
+  it('an audio file is a voice message; an image a photo; anything else a file — the label is always the first file’s name', () => {
+    expect(attachmentMarker([{ name: 'clip.webm', mime: 'audio/webm' }])).toEqual({ kind: 'voice', label: 'clip.webm', count: 1 })
+    expect(attachmentMarker([{ name: 'a.png', mime: 'image/png' }])).toEqual({ kind: 'image', label: 'a.png', count: 1 })
     expect(attachmentMarker([{ name: 'plan.pdf', mime: 'application/pdf' }])).toEqual({ kind: 'file', label: 'plan.pdf', count: 1 })
   })
 
@@ -35,6 +35,6 @@ describe('attachmentMarker (what a quote says about the files)', () => {
         { name: 'a.png', mime: 'image/png' },
         { name: 'b.pdf', mime: 'application/pdf' },
       ]),
-    ).toEqual({ kind: 'image', label: 'Photo', count: 2 })
+    ).toEqual({ kind: 'image', label: 'a.png', count: 2 })
   })
 })

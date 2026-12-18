@@ -2,6 +2,7 @@ import type { MessagesDeps } from '../../../../../../service'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createChannel, postMessage, uploadAttachments } from '../../../../../../service'
 import { bindMessagesTestContext, depthFixture, fixture } from '../../../../../../test-fixtures'
+import { bindTestReaderLocale } from 'eigen-sdk/official/test-kernel'
 
 /** POST /api/messages/conversations/:id/messages — quoted replies (Contribute 2a58bcc8). */
 
@@ -48,6 +49,22 @@ describe('POST messages with replyToId', () => {
     expect((await post('bea', b.id, { body: 'x', replyToId: inA.id })).status).toBe(404)
     expect((await post('bea', b.id, { body: 'x', replyToId: 42 })).status).toBe(400)
     expect(live.pushed).toEqual([])
+  })
+
+  it('answers a refusal in the reader’s language', async () => {
+    const f = fixture()
+    live.deps = f.deps
+    const a = await createChannel(f.deps, 'owner', { name: 'a', private: false })
+    const b = await createChannel(f.deps, 'owner', { name: 'b', private: false })
+    const { message: inA } = await postMessage(f.deps, 'bea', a.id, 'elsewhere')
+    bindTestReaderLocale('en', { people: { bea: 'de' } })
+    try {
+      const res = await post('bea', b.id, { body: 'x', replyToId: inA.id })
+      expect(res.status).toBe(404)
+      expect(((await res.json()) as { error: string }).error).toBe('Die Nachricht, auf die du antwortest, wurde nicht gefunden')
+    } finally {
+      bindTestReaderLocale('en')
+    }
   })
 })
 

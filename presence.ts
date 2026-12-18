@@ -66,7 +66,7 @@ export const WHERE_CACHE_MS = 30_000
 const CLIENT_ID = /^[A-Za-z0-9_-]{8,64}$/
 
 async function requireMember(d: MessagesDeps, userId: string): Promise<void> {
-  if (!(await d.directory.role(userId))) throw new MessagesError('forbidden', 'only members of the company have a presence')
+  if (!(await d.directory.role(userId))) throw new MessagesError('forbidden', 'messages_error_only_members_of_the_company_have')
 }
 
 /**
@@ -78,18 +78,18 @@ async function requireMember(d: MessagesDeps, userId: string): Promise<void> {
 export async function reportPresence(d: MessagesDeps, p: PresencePort, actorId: string, body: Record<string, unknown>): Promise<Presence> {
   const { clientId, state } = body
   if (typeof clientId !== 'string' || !CLIENT_ID.test(clientId)) {
-    throw new MessagesError('invalid', 'clientId must be 8–64 letters, digits, - or _')
+    throw new MessagesError('invalid', 'messages_error_clientid_must_be_8_64_letters')
   }
   if (typeof state !== 'string' || !(HEARTBEAT_STATES as readonly string[]).includes(state)) {
-    throw new MessagesError('invalid', `state must be one of ${HEARTBEAT_STATES.join(', ')}`)
+    throw new MessagesError('invalid', 'messages_error_state_must_be_one_of', { states: HEARTBEAT_STATES.join(', ') })
   }
-  if (!('where' in body)) throw new MessagesError('invalid', 'where is required (null only when the tab is closing)')
+  if (!('where' in body)) throw new MessagesError('invalid', 'messages_error_where_is_required_null_only_when')
   let where: WhereReport | null = null
   if (!(state === 'gone' && body.where === null)) {
     try {
       where = parseWhereReport(body.where)
     } catch (err) {
-      throw new MessagesError('invalid', err instanceof Error ? err.message : String(err))
+      throw new MessagesError('invalid', 'messages_error_where_invalid', { reason: err instanceof Error ? err.message : String(err) })
     }
   }
   await requireMember(d, actorId)
@@ -99,7 +99,7 @@ export async function reportPresence(d: MessagesDeps, p: PresencePort, actorId: 
 
 /** { doNotDisturb: boolean } — the person's own toggle. */
 export async function setDoNotDisturb(d: MessagesDeps, p: PresencePort, actorId: string, body: Record<string, unknown>): Promise<Presence> {
-  if (typeof body.doNotDisturb !== 'boolean') throw new MessagesError('invalid', 'doNotDisturb must be true or false')
+  if (typeof body.doNotDisturb !== 'boolean') throw new MessagesError('invalid', 'messages_error_donotdisturb_must_be_true_or_false')
   await requireMember(d, actorId)
   return p.setDoNotDisturb(actorId, body.doNotDisturb)
 }
@@ -112,7 +112,7 @@ export async function setShareWhere(
   actorId: string,
   body: Record<string, unknown>,
 ): Promise<Presence> {
-  if (typeof body.shareWhere !== 'boolean') throw new MessagesError('invalid', 'shareWhere must be true or false')
+  if (typeof body.shareWhere !== 'boolean') throw new MessagesError('invalid', 'messages_error_sharewhere_must_be_true_or_false')
   await requireMember(d, actorId)
   await store.set(actorId, body.shareWhere)
   return p.setShareWhere(actorId, body.shareWhere)
@@ -195,7 +195,7 @@ export async function presenceFor(
   await requireMember(d, viewerId)
   const people = (await d.privacy.forViewer(viewerId)).visiblePeople(await d.directory.listPeople())
   const asked = userId === undefined ? people : people.filter((person) => person.id === userId)
-  if (userId !== undefined && asked.length === 0) throw new MessagesError('not_found', `nobody with id ${userId} is in the company`)
+  if (userId !== undefined && asked.length === 0) throw new MessagesError('not_found', 'messages_error_nobody_with_id_is_in_the', { userId })
   const filter = whereFilter(d, drive, viewerId)
   const statuses = asked.some((person) => person.kind === 'coworker') ? await coworkers.statuses() : new Map()
   const out: PresenceEntry[] = []

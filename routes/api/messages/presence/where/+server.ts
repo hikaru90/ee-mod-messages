@@ -10,7 +10,7 @@ import { setShareWhere } from '../../../../../presence'
  * Stored, then the live presence follows; answers their presence.
  */
 export const PUT: RequestHandler = ({ locals, request }) =>
-  messagesRoute(locals.user, 'Switching Share where I am (/api/messages)', async (userId, d) => {
+  messagesRoute({ request, locals }, 'Switching Share where I am (/api/messages)', async (userId, d) => {
     const presence = presenceOf(messagesContext())
     return { presence: await setShareWhere(d, await presence.tracker(), await presence.shareWhere(), userId, await readJson(request)) }
   })

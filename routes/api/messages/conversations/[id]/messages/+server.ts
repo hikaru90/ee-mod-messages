@@ -13,8 +13,8 @@ import {
 } from '../../../../../../service'
 
 /** History, newest page first in time order; ?before=<messageId> pages back. */
-export const GET: RequestHandler = ({ locals, params, url }) =>
-  messagesRoute(locals.user, 'Loading messages (/api/messages)', (userId, d) =>
+export const GET: RequestHandler = ({ locals, params, url, request }) =>
+  messagesRoute({ request, locals }, 'Loading messages (/api/messages)', (userId, d) =>
     listMessages(d, userId, params.id, {
       beforeId: url.searchParams.get('before'),
       limit: url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : undefined,
@@ -31,17 +31,17 @@ export const GET: RequestHandler = ({ locals, params, url }) =>
  * push when they are not looking at it.
  */
 export const POST: RequestHandler = ({ locals, params, request }) =>
-  messagesRoute(locals.user, 'Sending a message (/api/messages)', async (userId, d) => {
+  messagesRoute({ request, locals }, 'Sending a message (/api/messages)', async (userId, d) => {
     const b = await readJson(request)
-    if (typeof b.body !== 'string') throw new MessagesError('invalid', 'body is required')
+    if (typeof b.body !== 'string') throw new MessagesError('invalid', 'messages_error_body_is_required')
     if (b.parentId !== undefined && b.parentId !== null && typeof b.parentId !== 'string') {
-      throw new MessagesError('invalid', 'parentId must be a message id')
+      throw new MessagesError('invalid', 'messages_error_parentid_must_be_a_message_id')
     }
     if (b.replyToId !== undefined && b.replyToId !== null && typeof b.replyToId !== 'string') {
-      throw new MessagesError('invalid', 'replyToId must be a message id')
+      throw new MessagesError('invalid', 'messages_error_replytoid_must_be_a_message_id')
     }
     if (b.fileLinkId !== undefined && b.fileLinkId !== null && (typeof b.fileLinkId !== 'string' || b.fileLinkId === '')) {
-      throw new MessagesError('invalid', 'fileLinkId must be a Drive file id')
+      throw new MessagesError('invalid', 'messages_error_filelinkid_must_be_a_drive_file')
     }
     const fileLinkId = (b.fileLinkId as string | null | undefined) ?? null
     const { message, conversation, parent } = await postMessage(d, userId, params.id, b.body, {

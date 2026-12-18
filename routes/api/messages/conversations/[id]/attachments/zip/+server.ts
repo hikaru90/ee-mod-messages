@@ -9,14 +9,14 @@ import { uniqueNames, zipFileName, zipStream } from '../../../../../../../zip'
  * who may see the conversation (anyone else: 404), only the files the Drive lets
  * the reader open (each read AS them), names made unique, streamed one file at a time.
  */
-export const GET: RequestHandler = ({ locals, params, url }) =>
-  messagesRoute(locals.user, 'Downloading a message’s files (/api/messages)', async (userId, d) => {
+export const GET: RequestHandler = ({ locals, params, url, request }) =>
+  messagesRoute({ request, locals }, 'Downloading a message’s files (/api/messages)', async (userId, d) => {
     const messageId = url.searchParams.get('message')
-    if (!messageId) throw new MessagesError('invalid', 'message: the id of the message whose files to download')
+    if (!messageId) throw new MessagesError('invalid', 'messages_error_message_the_id_of_the_message')
     const { conversationId, files } = await messageFiles(d, userId, messageId)
-    if (conversationId !== params.id) throw new MessagesError('not_found', 'message not found')
+    if (conversationId !== params.id) throw new MessagesError('not_found', 'messages_error_message_not_found')
     const open = files.filter((f) => f.canOpen)
-    if (open.length === 0) throw new MessagesError('not_found', 'this message has no files you may open')
+    if (open.length === 0) throw new MessagesError('not_found', 'messages_error_this_message_has_no_files_you')
     const names = uniqueNames(open.map((f) => f.name))
     const stream = zipStream(
       open.map((f, i) => ({ name: names[i]!, read: () => readMessageFile(d, userId, f.fileId) })),

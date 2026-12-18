@@ -16,12 +16,16 @@ export function quoteSnippet(body: string): string {
   return line.length <= QUOTE_SNIPPET_MAX ? line : `${line.slice(0, QUOTE_SNIPPET_MAX - 1)}…`
 }
 
-/** The quote's file marker, decided by the first file's media type (audio = a voice message). */
+/**
+ * The quote's file marker, decided by the first file's media type (audio = a voice message). The
+ * label is the first file's name (data, never a sentence): clients show voice and image markers in
+ * the reader's language by `kind`.
+ */
 export function attachmentMarker(files: ReadonlyArray<{ name: string; mime: string }>): QuoteAttachment | null {
   const first = files[0]
   if (!first) return null
   const top = first.mime.split('/')[0]?.toLowerCase()
-  if (top === 'audio') return { kind: 'voice', label: 'Voice message', count: files.length }
-  if (top === 'image') return { kind: 'image', label: 'Photo', count: files.length }
+  if (top === 'audio') return { kind: 'voice', label: first.name, count: files.length }
+  if (top === 'image') return { kind: 'image', label: first.name, count: files.length }
   return { kind: 'file', label: first.name, count: files.length }
 }

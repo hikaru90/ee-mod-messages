@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PresenceTracker, type ToolContext, type ToolPrincipal } from 'eigen-sdk/official'
-import { testBrainPrincipal } from 'eigen-sdk/official/test-kernel'
+import { bindTestReaderLocale, testBrainPrincipal } from 'eigen-sdk/official/test-kernel'
 import { MESSAGES_TOOL_NAMES, MESSAGES_WRITE_TOOLS } from './manifest'
 import { createChannel, openDm, postMessage } from './service'
 import { addCoworker, depthFixture, fixture } from './test-fixtures'
@@ -139,6 +139,24 @@ describe('messages.* write tools (the person acts with their own access)', () =>
     await run('messages.delete', 'bea', { message_id: message.id })
     const read = (await run('messages.read', 'carl', { conversation_id: conversation.id })) as { messages: Msg[] }
     expect(read.messages.find((m) => m.id === message.id)?.body ?? '').not.toBe('final')
+  })
+
+  it('a refusal answers in the caller’s language (carl reads German)', async () => {
+    const { run } = await writeSetup()
+    const { conversation } = (await run('messages.open_dm', 'bea', { user_ids: ['carl'] })) as { conversation: { id: string } }
+    const { message } = (await run('messages.post', 'bea', { conversation_id: conversation.id, body: 'draft' })) as { message: Msg }
+    bindTestReaderLocale('en', { people: { carl: 'de' } })
+    try {
+      await expect(run('messages.edit', 'carl', { message_id: message.id, body: 'hijack' })).rejects.toMatchObject({
+        code: 'forbidden',
+        message: 'Du kannst nur deine eigenen Nachrichten ändern',
+      })
+      await expect(run('messages.edit', 'bea', { message_id: message.id, body: '' })).rejects.toMatchObject({
+        message: 'a message cannot be empty',
+      })
+    } finally {
+      bindTestReaderLocale('en')
+    }
   })
 
   it('an owner moderates a channel message (audited)', async () => {

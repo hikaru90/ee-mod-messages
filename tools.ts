@@ -1,6 +1,6 @@
 import type { Conversation } from './store'
 import { z } from 'zod'
-import { actsAsMember, isViaBrain, presenceOf, type ToolContext, type ToolDescriptor, type ToolPrincipal } from 'eigen-sdk/official'
+import { actsAsMember, isViaBrain, presenceOf, toolLocale, type ToolContext, type ToolDescriptor, type ToolPrincipal } from 'eigen-sdk/official'
 import { messagesContext } from './context'
 import type { SentBy } from './published/ports'
 import { MESSAGES_MODULE_ID } from './manifest'
@@ -198,12 +198,12 @@ export function sentByOf(p: ToolPrincipal): SentBy | null {
 }
 
 function personId(ctx: ToolContext): string {
-  if (!isPerson(ctx)) throw new MessagesError('forbidden', 'only a person can do this in Messages')
+  if (!isPerson(ctx)) throw new MessagesError('forbidden', 'messages_error_only_a_person_can_do_this')
   return ctx.principal.id
 }
 
 function memberId(ctx: ToolContext): string {
-  if (!isMember(ctx)) throw new MessagesError('forbidden', 'only a member (a person or an AI co-worker) can do this in Messages')
+  if (!isMember(ctx)) throw new MessagesError('forbidden', 'messages_error_only_a_member_a_person_or')
   return ctx.principal.id
 }
 
@@ -213,7 +213,7 @@ const PERSON = { roles: ['admin', 'member'] }
 /** Strict standard base64 (the same bytes the multipart route receives). */
 function decodeBase64(s: string, filename: string): Uint8Array {
   if (s.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(s)) {
-    throw new MessagesError('invalid', `${filename}: content_base64 is not valid base64`)
+    throw new MessagesError('invalid', 'messages_error_content_base64_is_not_valid_base64', { filename })
   }
   return new Uint8Array(Buffer.from(s, 'base64'))
 }
@@ -258,7 +258,7 @@ export function createMessagesTools(
     }
   }
 
-  return [
+  const tools: ToolDescriptor[] = [
     {
       name: 'messages.list_channels',
       module: MESSAGES_MODULE_ID,
@@ -289,12 +289,12 @@ export function createMessagesTools(
         let id = i.conversation_id ?? null
         if (i.channel) {
           const c = await d.store.findChannelByName(i.channel.replace(/^#/, ''))
-          if (!c) throw new Error('conversation not found')
+          if (!c) throw new MessagesError('not_found', 'messages_error_conversation_not_found')
           id = c.id
         }
         if (isMember(ctx)) return listMessages(d, ctx.principal.id, id!, { limit: i.limit, beforeId: i.before_id })
         const c = await d.store.getConversation(id!)
-        if (!c || !(await companyChannel(d, c))) throw new Error('conversation not found')
+        if (!c || !(await companyChannel(d, c))) throw new MessagesError('not_found', 'messages_error_conversation_not_found')
         return messagePage(d, null, c, { limit: i.limit, beforeId: i.before_id })
       },
     },
@@ -480,4 +480,16 @@ export function createMessagesTools(
       }),
     ),
   ]
+  // every refusal in the caller's language (a person → theirs; agents and the CLI → the company's)
+  return tools.map((t) => ({
+    ...t,
+    handler: async (ctx, input) => {
+      try {
+        return await t.handler(ctx, input)
+      } catch (err) {
+        if (err instanceof MessagesError) throw err.in(await toolLocale(ctx))
+        throw err
+      }
+    },
+  }))
 }

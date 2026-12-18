@@ -17,7 +17,7 @@ async function closureToasts(userId: string, raw: unknown) {
     return await presenceService().closureToasts(userId, raw)
   } catch (err) {
     // Only a malformed cursor is the caller's mistake; the core's reason is the message.
-    if (err instanceof Error && err.name === CLOSURE_CURSOR_ERROR) throw new MessagesError('invalid', err.message)
+    if (err instanceof Error && err.name === CLOSURE_CURSOR_ERROR) throw new MessagesError('invalid', 'messages_error_presence_cursor_invalid', { reason: err.message })
     throw err
   }
 }
@@ -27,7 +27,7 @@ async function closureToasts(userId: string, raw: unknown) {
  * person's tabs; answers their presence (and, with a cursor, { closures, closureCursor }).
  */
 export const POST: RequestHandler = ({ locals, request }) =>
-  messagesRoute(locals.user, 'Sending a presence heartbeat (/api/messages)', async (userId, d) => {
+  messagesRoute({ request, locals }, 'Sending a presence heartbeat (/api/messages)', async (userId, d) => {
     const body = await readJson(request)
     const presence = await reportPresence(d, await tracker(), userId, body)
     if (!('closureCursor' in body) || body.state === 'gone') return { presence }
@@ -37,6 +37,6 @@ export const POST: RequestHandler = ({ locals, request }) =>
 
 /** { doNotDisturb: boolean } — the person's own toggle; answers their presence. */
 export const PUT: RequestHandler = ({ locals, request }) =>
-  messagesRoute(locals.user, 'Switching Do not disturb (/api/messages)', async (userId, d) => ({
+  messagesRoute({ request, locals }, 'Switching Do not disturb (/api/messages)', async (userId, d) => ({
     presence: await setDoNotDisturb(d, await tracker(), userId, await readJson(request)),
   }))

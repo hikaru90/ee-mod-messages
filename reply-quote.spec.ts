@@ -74,13 +74,13 @@ describe('quoted replies', () => {
     expect((await listMessages(deps, 'owner', ch.id)).messages[1].replyTo?.snippet).toBe('typo')
   })
 
-  it('a quote of a voice message (an audio file) says "Voice message"; of a photo, "Photo"', async () => {
+  it('a quote of a voice message (an audio file) is a voice marker (named after the file; clients say "Voice message" in the reader’s language)', async () => {
     const { deps } = depthFixture()
     const ch = await createChannel(deps, 'owner', { name: 'general', private: false })
     const { uploaded } = await uploadAttachments(deps, 'bea', ch.id, [{ name: 'voice.webm', bytes: new Uint8Array(10), mime: 'audio/webm' }])
     const { message: voice } = await postMessage(deps, 'bea', ch.id, '', { attachmentIds: uploaded.map((u) => u.fileId) })
     const { message: reply } = await postMessage(deps, 'carl', ch.id, 'got it', { replyToId: voice.id })
-    expect(reply.replyTo).toMatchObject({ snippet: '', attachment: { kind: 'voice', label: 'Voice message', count: 1 } })
+    expect(reply.replyTo).toMatchObject({ snippet: '', attachment: { kind: 'voice', label: 'voice.webm', count: 1 } })
   })
 
   it('a quoted thread reply carries its thread (the click opens it); replies inside a thread may quote too', async () => {

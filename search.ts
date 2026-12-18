@@ -43,10 +43,10 @@ export async function searchMessages(
   opts: { limit?: number } = {},
 ): Promise<SearchResult> {
   const query = rawQuery.trim()
-  if (query === '') throw new MessagesError('invalid', 'query is required')
-  if (query.length > MAX_QUERY) throw new MessagesError('invalid', `query is longer than ${MAX_QUERY} characters`)
+  if (query === '') throw new MessagesError('invalid', 'messages_error_query_is_required')
+  if (query.length > MAX_QUERY) throw new MessagesError('invalid', 'messages_error_query_is_longer_than_characters', { maxQuery: MAX_QUERY })
   const c = isId(conversationId) ? await d.store.getConversation(conversationId) : null
-  if (!c || !(await canUse(d, actorId, c, 'view'))) throw new MessagesError('not_found', 'conversation not found')
+  if (!c || !(await canUse(d, actorId, c, 'view'))) throw new MessagesError('not_found', 'messages_error_conversation_not_found')
   const search = requireSearch(d)
   const limit = Math.min(Math.max(opts.limit ?? SEARCH_LIMIT, 1), 100)
 

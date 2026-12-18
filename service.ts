@@ -1,3 +1,5 @@
+import { messagesMessages, type MessagesMessageKey } from './messages'
+import type { Locale } from 'eigen-sdk/official'
 import type { AccessLevel, AccessPort, GrantInput } from './access-port'
 import { randomUUID } from 'node:crypto'
 import { mentionHandleOf } from 'eigen-sdk/official/published/coworkers/handle'
@@ -96,12 +98,24 @@ export type MessagesDeps = {
   newId?: () => string
 }
 
+/**
+ * A refusal a person reads: a catalog key (+ params), so every boundary (routes, tools) answers in
+ * the reader's language (`in(locale)`); `message` is the English text, for logs and specs.
+ */
 export class MessagesError extends Error {
   constructor(
     readonly code: 'not_found' | 'forbidden' | 'invalid' | 'conflict',
-    message: string,
+    readonly key: MessagesMessageKey,
+    readonly params?: Record<string, string | number>,
   ) {
-    super(message)
+    super(messagesMessages.t(key, 'en', params))
+  }
+
+  /** The same refusal in `locale`. */
+  in(locale: Locale): MessagesError {
+    const out = new MessagesError(this.code, this.key, this.params)
+    out.message = messagesMessages.t(this.key, locale, this.params)
+    return out
   }
 }
 
@@ -152,9 +166,9 @@ export const isId = (v: string) => UUID.test(v)
 
 async function visible(d: MessagesDeps, userId: string, id: string, level: AccessLevel = 'view') {
   const c = isId(id) ? await d.store.getConversation(id) : null
-  if (!c || !(await canUse(d, userId, c, 'view'))) throw new MessagesError('not_found', 'conversation not found')
+  if (!c || !(await canUse(d, userId, c, 'view'))) throw new MessagesError('not_found', 'messages_error_conversation_not_found')
   if (level !== 'view' && !(await canUse(d, userId, c, level))) {
-    throw new MessagesError('forbidden', 'you can read this conversation but not post in it')
+    throw new MessagesError('forbidden', 'messages_error_you_can_read_this_conversation_but')
   }
   return c
 }
@@ -361,8 +375,8 @@ export type CreateChannelInput = {
 
 export function normalizeChannelName(raw: string): string {
   const name = raw.trim().replace(/^#+/, '').trim()
-  if (name.length === 0) throw new MessagesError('invalid', 'a channel needs a name')
-  if (name.length > 80) throw new MessagesError('invalid', 'channel names are at most 80 characters')
+  if (name.length === 0) throw new MessagesError('invalid', 'messages_error_a_channel_needs_a_name')
+  if (name.length > 80) throw new MessagesError('invalid', 'messages_error_channel_names_are_at_most_80')
   return name
 }
 
@@ -371,16 +385,16 @@ export async function createChannel(
   actorId: string,
   input: CreateChannelInput,
 ): Promise<ConversationSummary> {
-  if (!(await d.directory.role(actorId))) throw new MessagesError('forbidden', 'only members can create channels')
+  if (!(await d.directory.role(actorId))) throw new MessagesError('forbidden', 'messages_error_only_members_can_create_channels')
   const name = normalizeChannelName(input.name)
-  if (await d.store.findChannelByName(name)) throw new MessagesError('conflict', `#${name} already exists`)
+  if (await d.store.findChannelByName(name)) throw new MessagesError('conflict', 'messages_error_already_exists', { name })
   const people = await peopleById(d, actorId)
   const userIds = [...new Set(input.userIds ?? [])].filter((u) => u !== actorId)
   const unknown = userIds.filter((u) => !people.has(u))
-  if (unknown.length > 0) throw new MessagesError('invalid', `unknown people: ${unknown.join(', ')}`)
+  if (unknown.length > 0) throw new MessagesError('invalid', 'messages_error_unknown_people', { names: unknown.join(', ') })
   const groupIds = [...new Set(input.groupIds ?? [])]
   if (!input.private && (userIds.length > 0 || groupIds.length > 0)) {
-    throw new MessagesError('invalid', 'a public channel is open to everyone; invite people to private channels')
+    throw new MessagesError('invalid', 'messages_error_a_public_channel_is_open_to')
   }
 
   const c: Conversation = {
@@ -420,12 +434,12 @@ export async function renameConversation(
   rawName: string,
 ): Promise<ConversationSummary> {
   const c = await visible(d, actorId, conversationId)
-  if (c.kind !== 'dm') throw new MessagesError('invalid', 'only group chats can be renamed here')
+  if (c.kind !== 'dm') throw new MessagesError('invalid', 'messages_error_only_group_chats_can_be_renamed')
   if ((await d.store.memberIds(c.id)).length < GROUP_CHAT_MIN) {
-    throw new MessagesError('invalid', 'only group chats (three or more people) have a name')
+    throw new MessagesError('invalid', 'messages_error_only_group_chats_three_or_more')
   }
   const name = rawName.trim()
-  if (name.length > MAX_GROUP_NAME) throw new MessagesError('invalid', `group chat names are at most ${MAX_GROUP_NAME} characters`)
+  if (name.length > MAX_GROUP_NAME) throw new MessagesError('invalid', 'messages_error_group_chat_names_are_at_most', { maxGroupName: MAX_GROUP_NAME })
   await d.store.setName(c.id, name.length === 0 ? null : name)
   await d.store.appendEvent({ kind: 'conversation.renamed', conversationId: c.id, messageId: null, userId: null })
   return summarize(d, actorId, { ...c, name: name.length === 0 ? null : name })
@@ -436,14 +450,14 @@ export const dmKeyOf = (userIds: readonly string[]) => [...new Set(userIds)].sor
 /** Opens the DM for exactly this member set (the actor included), creating it once. */
 export async function openDm(d: MessagesDeps, actorId: string, otherIds: string[]): Promise<ConversationSummary> {
   const people = await peopleById(d, actorId)
-  if (!people.has(actorId)) throw new MessagesError('forbidden', 'only members can send direct messages')
+  if (!people.has(actorId)) throw new MessagesError('forbidden', 'messages_error_only_members_can_send_direct_messages')
   const memberIds = [...new Set([actorId, ...otherIds])]
-  if (memberIds.length < 2) throw new MessagesError('invalid', 'pick at least one other person')
+  if (memberIds.length < 2) throw new MessagesError('invalid', 'messages_error_pick_at_least_one_other_person')
   if (memberIds.length > MAX_DM_MEMBERS) {
-    throw new MessagesError('invalid', `a direct message has at most ${MAX_DM_MEMBERS} people; use a channel`)
+    throw new MessagesError('invalid', 'messages_error_a_direct_message_has_at_most', { maxDmMembers: MAX_DM_MEMBERS })
   }
   const unknown = memberIds.filter((u) => !people.has(u))
-  if (unknown.length > 0) throw new MessagesError('invalid', `unknown people: ${unknown.join(', ')}`)
+  if (unknown.length > 0) throw new MessagesError('invalid', 'messages_error_unknown_people', { names: unknown.join(', ') })
   const dmKey = dmKeyOf(memberIds)
   const existing = await d.store.findDmByKey(dmKey)
   if (existing) return summarize(d, actorId, existing, people)
@@ -465,8 +479,8 @@ export async function openDm(d: MessagesDeps, actorId: string, otherIds: string[
 
 export function normalizeBody(raw: string): string {
   const body = raw.replace(/\s+$/, '').replace(/^\s*\n/, '')
-  if (body.trim().length === 0) throw new MessagesError('invalid', 'a message cannot be empty')
-  if (body.length > MAX_BODY) throw new MessagesError('invalid', `messages are at most ${MAX_BODY} characters`)
+  if (body.trim().length === 0) throw new MessagesError('invalid', 'messages_error_a_message_cannot_be_empty')
+  if (body.length > MAX_BODY) throw new MessagesError('invalid', 'messages_error_messages_are_at_most_characters', { maxBody: MAX_BODY })
   return body
 }
 
@@ -508,15 +522,15 @@ export async function postMessage(
     voiceIds.some((id) => attachmentIds.includes(id)) ||
     (linkId !== null && (attachmentIds.includes(linkId) || voiceIds.includes(linkId)))
   ) {
-    throw new MessagesError('invalid', 'a file is attached once: as a file or as a voice recording')
+    throw new MessagesError('invalid', 'messages_error_a_file_is_attached_once_as')
   }
   for (const v of voiceClips) {
     if (!Number.isInteger(v.durationMs) || v.durationMs < 1 || v.durationMs > MAX_VOICE_CLIP_MS) {
-      throw new MessagesError('invalid', `a voice recording is 1 ms to ${MAX_VOICE_CLIP_MS} ms long`)
+      throw new MessagesError('invalid', 'messages_error_a_voice_recording_is_1_ms', { maxVoiceClipMs: MAX_VOICE_CLIP_MS })
     }
   }
   if (attachmentIds.length + voiceIds.length + (linkId === null ? 0 : 1) > MAX_ATTACHMENTS) {
-    throw new MessagesError('invalid', `a message carries at most ${MAX_ATTACHMENTS} files`)
+    throw new MessagesError('invalid', 'messages_error_a_message_carries_at_most_files', { maxAttachments: MAX_ATTACHMENTS })
   }
   const hasFiles = attachmentIds.length + voiceIds.length > 0 || linkId !== null
   const body = hasFiles && rawBody.trim() === '' ? '' : normalizeBody(rawBody)
@@ -524,19 +538,19 @@ export async function postMessage(
   let parent: Message | null = null
   if (opts.parentId) {
     parent = isId(opts.parentId) ? await d.store.getMessage(opts.parentId) : null
-    if (!parent || parent.conversationId !== c.id) throw new MessagesError('not_found', 'message not found')
-    if (parent.parentId !== null) throw new MessagesError('invalid', 'reply to the thread’s first message')
-    if (parent.deletedAt) throw new MessagesError('invalid', 'that message was deleted')
+    if (!parent || parent.conversationId !== c.id) throw new MessagesError('not_found', 'messages_error_message_not_found')
+    if (parent.parentId !== null) throw new MessagesError('invalid', 'messages_error_reply_to_the_thread_s_first')
+    if (parent.deletedAt) throw new MessagesError('invalid', 'messages_error_that_message_was_deleted')
   }
   let replyTo: Message | null = null
   if (opts.replyToId) {
     replyTo = isId(opts.replyToId) ? await d.store.getMessage(opts.replyToId) : null
     // Another conversation's message answers "not found": its existence never leaks.
-    if (!replyTo || replyTo.conversationId !== c.id) throw new MessagesError('not_found', 'the message you reply to was not found')
-    if (replyTo.deletedAt) throw new MessagesError('invalid', 'the message you reply to was deleted')
+    if (!replyTo || replyTo.conversationId !== c.id) throw new MessagesError('not_found', 'messages_error_the_message_you_reply_to_was')
+    if (replyTo.deletedAt) throw new MessagesError('invalid', 'messages_error_the_message_you_reply_to_was2')
   }
   const recordings = await attachableFiles(d, actorId, c, voiceIds)
-  if (recordings.some((f) => !isAudio(f.mime))) throw new MessagesError('invalid', 'a voice recording must be an audio file')
+  if (recordings.some((f) => !isAudio(f.mime))) throw new MessagesError('invalid', 'messages_error_a_voice_recording_must_be_an')
   const files = await attachableFiles(d, actorId, c, attachmentIds)
   const linked = linkId === null ? null : await linkableFile(d, actorId, linkId)
   const m: Message = {
@@ -591,7 +605,7 @@ async function attachableFiles(d: MessagesDeps, actorId: string, c: Conversation
   for (const id of ids) {
     const f = await drive.fileInfo(actorId, id)
     if (!f || folderId === null || f.folderId !== folderId || f.ownerId !== actorId) {
-      throw new MessagesError('invalid', 'attach files by uploading them to this conversation')
+      throw new MessagesError('invalid', 'messages_error_attach_files_by_uploading_them_to')
     }
     out.push(f)
   }
@@ -601,7 +615,7 @@ async function attachableFiles(d: MessagesDeps, actorId: string, c: Conversation
 /** A file shared as a link: any Drive file the writer may open (else "not found": its existence never leaks). */
 async function linkableFile(d: MessagesDeps, actorId: string, fileId: string): Promise<DriveFileInfo> {
   const f = await requireDrive(d).fileInfo(actorId, fileId)
-  if (!f) throw new MessagesError('not_found', 'file not found')
+  if (!f) throw new MessagesError('not_found', 'messages_error_file_not_found')
   return f
 }
 
@@ -628,7 +642,7 @@ export type FileLinkAccess = { fileId: string; canOpen: boolean; membersWithoutA
  */
 export async function fileLinkAccess(d: MessagesDeps, actorId: string, messageId: string): Promise<FileLinkAccess[]> {
   const m = isId(messageId) ? await d.store.getMessage(messageId) : null
-  if (!m) throw new MessagesError('not_found', 'message not found')
+  if (!m) throw new MessagesError('not_found', 'messages_error_message_not_found')
   const c = await visible(d, actorId, m.conversationId)
   if (m.deletedAt) return []
   const drive = requireDrive(d)
@@ -656,7 +670,7 @@ export async function messageFiles(
   messageId: string,
 ): Promise<{ conversationId: string; files: MessageFile[] }> {
   const m = isId(messageId) ? await d.store.getMessage(messageId) : null
-  if (!m) throw new MessagesError('not_found', 'message not found')
+  if (!m) throw new MessagesError('not_found', 'messages_error_message_not_found')
   await visible(d, actorId, m.conversationId)
   if (m.deletedAt) return { conversationId: m.conversationId, files: [] }
   const drive = requireDrive(d)
@@ -670,7 +684,7 @@ export async function messageFiles(
 /** A message file's bytes, read AS the person (the Drive's view check applies). */
 export async function readMessageFile(d: MessagesDeps, actorId: string, fileId: string): Promise<Uint8Array> {
   const file = await requireDrive(d).read(actorId, fileId)
-  if (!file) throw new MessagesError('not_found', 'file not found')
+  if (!file) throw new MessagesError('not_found', 'messages_error_file_not_found')
   return file.bytes
 }
 
@@ -720,8 +734,8 @@ export async function uploadAttachments(
   files: Array<{ name: string; bytes: Uint8Array; mime: string | null }>,
 ): Promise<{ uploaded: UploadedAttachment[]; errors: string[] }> {
   const c = await visible(d, actorId, conversationId, 'edit')
-  if (files.length === 0) throw new MessagesError('invalid', 'choose at least one file')
-  if (files.length > MAX_ATTACHMENTS) throw new MessagesError('invalid', `attach at most ${MAX_ATTACHMENTS} files at once`)
+  if (files.length === 0) throw new MessagesError('invalid', 'messages_error_choose_at_least_one_file')
+  if (files.length > MAX_ATTACHMENTS) throw new MessagesError('invalid', 'messages_error_attach_at_most_files_at_once', { maxAttachments: MAX_ATTACHMENTS })
   const drive = requireDrive(d)
   const images = requireImages(d)
   const folderId = await conversationFolder(d, actorId, c)
@@ -759,12 +773,12 @@ export async function readVoiceClip(
   fileId: string,
 ): Promise<{ mime: string; bytes: Uint8Array }> {
   const m = isId(messageId) ? await d.store.getMessage(messageId) : null
-  if (!m || m.deletedAt) throw new MessagesError('not_found', 'voice message not found')
+  if (!m || m.deletedAt) throw new MessagesError('not_found', 'messages_error_voice_message_not_found')
   await visible(d, actorId, m.conversationId)
   const clip = (await d.store.attachmentsFor([m.id])).find((a) => a.fileId === fileId && a.voiceDurationMs !== null)
-  if (!clip) throw new MessagesError('not_found', 'voice message not found')
+  if (!clip) throw new MessagesError('not_found', 'messages_error_voice_message_not_found')
   const file = await requireDrive(d).read(actorId, clip.fileId)
-  if (!file) throw new MessagesError('not_found', 'voice message not found')
+  if (!file) throw new MessagesError('not_found', 'messages_error_voice_message_not_found')
   return { mime: clip.mime, bytes: file.bytes }
 }
 
@@ -790,9 +804,9 @@ export async function messagePage(
   let before: Message | null = null
   if (opts.beforeId) {
     before = isId(opts.beforeId) ? await d.store.getMessage(opts.beforeId) : null
-    if (!before || before.conversationId !== c.id) throw new MessagesError('invalid', 'unknown cursor')
+    if (!before || before.conversationId !== c.id) throw new MessagesError('invalid', 'messages_error_unknown_cursor')
   }
-  if (before && before.parentId !== null) throw new MessagesError('invalid', 'unknown cursor')
+  if (before && before.parentId !== null) throw new MessagesError('invalid', 'messages_error_unknown_cursor')
   const rows = await d.store.listMessagesBefore(c.id, before, limit + 1)
   return {
     hasMore: rows.length > limit,
@@ -807,7 +821,7 @@ export async function listThread(
   parentId: string,
 ): Promise<{ parent: MessageDto; replies: MessageDto[] }> {
   const parent = isId(parentId) ? await d.store.getMessage(parentId) : null
-  if (!parent || parent.parentId !== null) throw new MessagesError('not_found', 'message not found')
+  if (!parent || parent.parentId !== null) throw new MessagesError('not_found', 'messages_error_message_not_found')
   await visible(d, actorId, parent.conversationId)
   const people = await peopleById(d, actorId)
   const [p, ...replies] = await messageDtos(d, [parent, ...(await d.store.listReplies(parent.id))], people)
@@ -816,9 +830,9 @@ export async function listThread(
 
 /** Toggles the actor's reaction; returns the message as the actor now sees it. */
 export async function toggleReaction(d: MessagesDeps, actorId: string, messageId: string, emoji: string): Promise<MessageDto> {
-  if (!isSingleEmoji(emoji)) throw new MessagesError('invalid', 'a reaction is one emoji')
+  if (!isSingleEmoji(emoji)) throw new MessagesError('invalid', 'messages_error_a_reaction_is_one_emoji')
   const m = isId(messageId) ? await d.store.getMessage(messageId) : null
-  if (!m || m.deletedAt) throw new MessagesError('not_found', 'message not found')
+  if (!m || m.deletedAt) throw new MessagesError('not_found', 'messages_error_message_not_found')
   await visible(d, actorId, m.conversationId, 'edit')
   await d.store.toggleReaction(m.id, actorId, emoji, now(d))
   await d.store.appendEvent({ kind: 'message.reacted', conversationId: m.conversationId, messageId: m.id, userId: actorId })
@@ -878,9 +892,9 @@ export async function setViewing(d: MessagesDeps, actorId: string, conversationI
 
 async function ownMessage(d: MessagesDeps, actorId: string, messageId: string): Promise<Message> {
   const m = isId(messageId) ? await d.store.getMessage(messageId) : null
-  if (!m || m.deletedAt) throw new MessagesError('not_found', 'message not found')
+  if (!m || m.deletedAt) throw new MessagesError('not_found', 'messages_error_message_not_found')
   await visible(d, actorId, m.conversationId)
-  if (m.authorId !== actorId) throw new MessagesError('forbidden', 'you can only change your own messages')
+  if (m.authorId !== actorId) throw new MessagesError('forbidden', 'messages_error_you_can_only_change_your_own')
   return m
 }
 
@@ -892,7 +906,7 @@ async function recordMentions(d: MessagesDeps, c: Conversation, messageId: strin
 
 export async function editMessage(d: MessagesDeps, actorId: string, messageId: string, rawBody: string) {
   const m = await ownMessage(d, actorId, messageId)
-  if (m.call) throw new MessagesError('invalid', 'a call line cannot be edited')
+  if (m.call) throw new MessagesError('invalid', 'messages_error_a_call_line_cannot_be_edited')
   const files = await d.store.attachmentsFor([m.id])
   const hasFiles = files.length > 0
   const body = hasFiles && rawBody.trim() === '' ? '' : normalizeBody(rawBody)
@@ -919,9 +933,9 @@ const isModerator = (role: string | null) => role === 'owner' || role === 'admin
  */
 export async function deleteMessage(d: MessagesDeps, actorId: string, messageId: string) {
   const m = isId(messageId) ? await d.store.getMessage(messageId) : null
-  if (!m || m.deletedAt) throw new MessagesError('not_found', 'message not found')
+  if (!m || m.deletedAt) throw new MessagesError('not_found', 'messages_error_message_not_found')
   const c = await visible(d, actorId, m.conversationId)
-  if (!(await canDelete(d, actorId, m, c))) throw new MessagesError('forbidden', 'you can only delete your own messages')
+  if (!(await canDelete(d, actorId, m, c))) throw new MessagesError('forbidden', 'messages_error_you_can_only_delete_your_own')
   const moderated = m.authorId !== actorId
   const audit = d.audit
   if (moderated && !audit) {
@@ -954,17 +968,17 @@ export type CallLineInput = {
  */
 export async function postCallLine(d: MessagesDeps, input: CallLineInput): Promise<MessageDto | null> {
   const { callId, outcome, durationSeconds } = input.call
-  if (!isId(callId)) throw new MessagesError('invalid', 'a call line needs the call id')
-  if (!(CALL_OUTCOMES as readonly string[]).includes(outcome)) throw new MessagesError('invalid', `unknown call outcome: ${String(outcome)}`)
+  if (!isId(callId)) throw new MessagesError('invalid', 'messages_error_a_call_line_needs_the_call')
+  if (!(CALL_OUTCOMES as readonly string[]).includes(outcome)) throw new MessagesError('invalid', 'messages_error_unknown_call_outcome', { outcome: String(outcome) })
   if (outcome === 'ended') {
     if (durationSeconds === null || !Number.isInteger(durationSeconds) || durationSeconds < 0) {
-      throw new MessagesError('invalid', 'an answered call line needs its duration in whole seconds')
+      throw new MessagesError('invalid', 'messages_error_an_answered_call_line_needs_its')
     }
   } else if (durationSeconds !== null) {
-    throw new MessagesError('invalid', `a ${outcome} call has no duration`)
+    throw new MessagesError('invalid', 'messages_error_a_call_has_no_duration', { outcome })
   }
   const c = isId(input.conversationId) ? await d.store.getConversation(input.conversationId) : null
-  if (!c) throw new MessagesError('not_found', 'conversation not found')
+  if (!c) throw new MessagesError('not_found', 'messages_error_conversation_not_found')
   const m: Message & { call: CallSummary } = {
     id: newId(d),
     conversationId: c.id,

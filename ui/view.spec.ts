@@ -195,7 +195,7 @@ describe('quoted replies (Contribute 2a58bcc8)', () => {
       call: false,
     })
     const voice = { ...original, body: '', attachments: [{ fileId: 'f', name: 'v.webm', mime: 'audio/webm', size: 3, image: false, link: false }] }
-    expect(quoteOf(voice).attachment).toEqual({ kind: 'voice', label: 'Voice message', count: 1 })
+    expect(quoteOf(voice).attachment).toEqual({ kind: 'voice', label: 'v.webm', count: 1 })
     // a dictated message with its kept recording: the transcript and the voice marker, as the server quotes it
     const dictated = { ...original, body: 'Treffen um drei', voice: [{ fileId: 'v', mime: 'audio/webm', size: 3, durationMs: 1200 }] }
     expect(quoteOf(dictated)).toMatchObject({ snippet: 'Treffen um drei', attachment: { kind: 'voice', label: 'Voice message', count: 1 } })

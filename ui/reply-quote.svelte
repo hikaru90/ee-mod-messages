@@ -26,8 +26,17 @@
     ondismiss?: () => void
   } = $props()
 
+  const fileName = $derived(
+    !quote.attachment
+      ? ''
+      : quote.attachment.kind === 'voice'
+        ? m.messages_voice_message()
+        : quote.attachment.kind === 'image'
+          ? m.messages_quote_photo()
+          : quote.attachment.label,
+  )
   const fileText = $derived(
-    quote.attachment ? (quote.attachment.count > 1 ? `${quote.attachment.label} +${quote.attachment.count - 1}` : quote.attachment.label) : '',
+    quote.attachment ? (quote.attachment.count > 1 ? `${fileName} +${quote.attachment.count - 1}` : fileName) : '',
   )
   const label = $derived(
     quote.deleted ? m.messages_quote_deleted() : `${quote.authorName}: ${quote.snippet || fileText || (quote.call ? m.messages_quote_call() : '')}`,
