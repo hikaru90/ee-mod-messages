@@ -1161,7 +1161,7 @@
   <!-- ── Sidebar: channels and direct messages (on phones: the whole page until one is open) ── -->
   <nav
     class={[
-      'min-h-0 w-full shrink-0 flex-col border-border bg-foreground/[0.025] @lg:flex @lg:w-[260px] @lg:border-r',
+      'min-h-0 w-full shrink-0 flex-col border-border bg-foreground/[0.025] @lg:flex @lg:w-[300px] @lg:border-r',
       selectedId ? 'hidden' : 'flex',
     ]}
     aria-label={msg.messages_page_conversations()}
@@ -1170,7 +1170,7 @@
     <!-- The one title slot (core PageTitle, owner 2026-12-20): mark + title in the pane's first
          64px row, 24px from its left edge, new message on the right, the hairline under it. The
          live state is a dot here (its words are the tooltip and the accessible name) so the row
-         keeps one line in the 260px list. -->
+         keeps one line in the 300px list (260px wrapped it by a few pixels, owner 2026-12-20). -->
     <PageTitle title={msg.messages_page_title()} part="messages" class="border-b border-border px-6">
       {#snippet actions()}
         {@const liveWords =
@@ -1207,7 +1207,7 @@
 
     <NotificationsBanner />
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+    <div class="min-h-0 flex-1 overflow-y-auto overscroll-none px-4 py-3">
       {@render sectionHeader(
         msg.messages_page_channels(),
         channelsOpen,
@@ -1480,7 +1480,7 @@
       </header>
 
       <div
-        class="min-h-0 flex-1 overflow-y-auto pb-3"
+        class="min-h-0 flex-1 overflow-y-auto overscroll-none pb-3"
         bind:this={listEl}
         data-testid="messages-log"
         role="log"
@@ -1670,7 +1670,7 @@
         >
       </header>
       <div
-        class="min-h-0 flex-1 overflow-y-auto pb-3"
+        class="min-h-0 flex-1 overflow-y-auto overscroll-none pb-3"
         bind:this={threadListEl}
         data-testid="thread-log"
       >
