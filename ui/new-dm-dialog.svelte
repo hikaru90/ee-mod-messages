@@ -8,7 +8,6 @@
     AiMark,
     presenceLabel,
     type PresenceView,
-    PresenceDot,
   } from 'eigen-sdk/official/ui'
   import { m as msg } from './m'
   import { NEW_CONVERSATION_DIALOG_CLASS, NEW_CONVERSATION_DIALOG_STYLE, NEW_CONVERSATION_FORM_STYLE, personLabel, toggle, type PickPerson } from './new-conversation'
@@ -71,15 +70,14 @@
               data-testid="dm-person"
               data-email={p.email}
             />
-            <span class="relative shrink-0">
-              <UserAvatar name={personLabel(p)} image={p.image ?? null} size="sm" />
-              <PresenceDot
-                presence={presenceFor(p.id)}
-                {now}
-                class="absolute -right-1 -bottom-1"
-                testid="dm-person-presence"
-              />
-            </span>
+            <UserAvatar
+              name={personLabel(p)}
+              image={p.image ?? null}
+              size="sm"
+              presence={presenceFor(p.id)}
+              {now}
+              dotTestid="dm-person-presence"
+            />
             <span class="min-w-0 flex-1">
               <span class="flex items-center gap-1.5 truncate font-medium"
                 ><span class="truncate">{personLabel(p)}</span>{#if p.kind === 'coworker'}<AiMark

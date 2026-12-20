@@ -1,6 +1,6 @@
 {
   "$comment": "Written by the core's scripts/sdk-vendor.mjs: the core sources the UI kit reaches, copied with $lib rewritten to relative paths. Never edit; re-vendor.",
-  "commit": "147a313bf06b0d2dbfbbe07da2493f1ecd51575b",
+  "commit": "f08705b41fb104df5916c2466278cef9ef81484e",
   "files": [
     {
       "path": "official/ui/core/contracts/official-module.ts",
@@ -150,12 +150,17 @@
     {
       "path": "official/ui/core/src/lib/components/page/page-frame.svelte",
       "source": "src/lib/components/page/page-frame.svelte",
-      "sha256": "65f8ea4c160290c89210e0a0a49d3de5c91fdadecdb0319476371086c2dab900"
+      "sha256": "ff153d44b8078806810412bdc7e900f788db4c70aeafc1a886b03bd0becf4399"
     },
     {
       "path": "official/ui/core/src/lib/components/page/page-header.svelte",
       "source": "src/lib/components/page/page-header.svelte",
-      "sha256": "b3bcdf08e352a2795bf8e1a37a66aba3b6daae0bbd9bc3dd655b275b1c51f526"
+      "sha256": "38dc55b23f165a9746f37f100bdf6b505f89a48288e609fc34588c3f2649cd0c"
+    },
+    {
+      "path": "official/ui/core/src/lib/components/page/page-title.svelte",
+      "source": "src/lib/components/page/page-title.svelte",
+      "sha256": "c675b50cb8640e90ad50c694cffd9b0b946d5e0db1a157a2730c1ddea6dab634"
     },
     {
       "path": "official/ui/core/src/lib/components/page/public-frame.svelte",
@@ -235,7 +240,7 @@
     {
       "path": "official/ui/core/src/lib/components/records/record-page.svelte",
       "source": "src/lib/components/records/record-page.svelte",
-      "sha256": "f92050a2780dd22ddf397761c058e358beaa9289c1339a8a6098f4b080ebf323"
+      "sha256": "614722e9aacc502673dc274c2e7c0671c53c3965bc1bed359d784353bd6d6127"
     },
     {
       "path": "official/ui/core/src/lib/components/records/record-timeline.svelte",
@@ -290,7 +295,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/alert-dialog/alert-dialog-content.svelte",
       "source": "src/lib/components/ui/alert-dialog/alert-dialog-content.svelte",
-      "sha256": "0acb20b92186ef1cc1f4e59c3cb180da97463fb06b1ef8267083f4df54a8d3d9"
+      "sha256": "988804acdbdf59bb9b1776066190e4077e6acbb37e0f970cd9924c85b565257c"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/alert-dialog/alert-dialog-description.svelte",
@@ -310,7 +315,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/alert-dialog/alert-dialog-overlay.svelte",
       "source": "src/lib/components/ui/alert-dialog/alert-dialog-overlay.svelte",
-      "sha256": "8a91c53365a16924cb8f88be700330b51837a132661fb0dae83a0fa5d23d9994"
+      "sha256": "cebcd2297edff681d1bd054de926fdb4c1fa2a32f3899384ea8a3702f072385e"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/alert-dialog/alert-dialog-portal.svelte",
@@ -360,7 +365,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/dialog/dialog-content.svelte",
       "source": "src/lib/components/ui/dialog/dialog-content.svelte",
-      "sha256": "c8689c3270f1564e65a90aa1abaff978c330e4a4e569adbf1edcd12eabbfa6d9"
+      "sha256": "7939ff3b5d82b563338ad1ad9a2f1a86c87c8fd649b1a5758f1a04bc7963d597"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/dialog/dialog-description.svelte",
@@ -380,7 +385,7 @@
     {
       "path": "official/ui/core/src/lib/components/ui/dialog/dialog-overlay.svelte",
       "source": "src/lib/components/ui/dialog/dialog-overlay.svelte",
-      "sha256": "cbd58cb9a5a7658bd6a947d0f8c6ae4ffc7500d7be561d0c9418f67cdc882563"
+      "sha256": "18a75b518420247d15be10be2aa9a37a449626905aabe1839795bcec6f5817fb"
     },
     {
       "path": "official/ui/core/src/lib/components/ui/dialog/dialog-portal.svelte",
@@ -495,7 +500,7 @@
     {
       "path": "official/ui/core/src/lib/components/user-avatar.svelte",
       "source": "src/lib/components/user-avatar.svelte",
-      "sha256": "a3f2a297741084917eb7a87765da3b150e8d125dfb62c3331beef4fa277d62b3"
+      "sha256": "ea8a29c6e62bd776fa20228bb967f91eaeda854b2391a8129ca1737c06f11475"
     },
     {
       "path": "official/ui/core/src/lib/core-modules/email/platform/dns.ts",
@@ -610,7 +615,7 @@
     {
       "path": "official/ui/core/src/lib/messages/presence-dot.svelte",
       "source": "src/lib/messages/presence-dot.svelte",
-      "sha256": "ceae105ca04423259cec7ce82fda15f602e5f3b6e2b12f7083a914a454d74c5a"
+      "sha256": "8576578fc0e8672afa9201e14ffc8ad684167a560bc794dac4203fc559d632dc"
     },
     {
       "path": "official/ui/core/src/lib/messages/presence.ts",
@@ -720,7 +725,7 @@
     {
       "path": "official/ui/core/src/lib/presence/presence-stack.svelte",
       "source": "src/lib/presence/presence-stack.svelte",
-      "sha256": "da307bfe3a0e425d935362c8af187fbdea7d32ce33350348a313435d63126cfb"
+      "sha256": "71325289439e56990a95cb36c3f78ee31b2e2ccc51291771ef85f63d78f7933b"
     },
     {
       "path": "official/ui/core/src/lib/presence/stack-width.ts",

@@ -35,7 +35,7 @@
     type PresenceFrame,
     type PresenceMap,
     type PresenceView,
-    PresenceDot,
+    PageTitle,
     getSelfPresence,
     getCompanyPresence,
     getPresenceFocus,
@@ -1167,36 +1167,47 @@
     aria-label={msg.messages_page_conversations()}
     data-testid="messages-list"
   >
-    <div class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
-      <h1 class="min-w-0 flex-1 truncate text-lg font-bold tracking-tight">{msg.messages_page_title()}</h1>
-      <span
-        class="flex items-center gap-1.5 text-xs text-muted-foreground"
-        data-testid="messages-live"
-        data-state={live}
-        title={msg.messages_page_live_title()}
-      >
+    <!-- The one title slot (core PageTitle, owner 2026-12-20): mark + title in the pane's first
+         64px row, 24px from its left edge, new message on the right, the hairline under it. The
+         live state is a dot here (its words are the tooltip and the accessible name) so the row
+         keeps one line in the 260px list. -->
+    <PageTitle title={msg.messages_page_title()} part="messages" class="border-b border-border px-6">
+      {#snippet actions()}
+        {@const liveWords =
+          live === 'live'
+            ? msg.messages_page_live()
+            : live === 'connecting'
+              ? msg.messages_page_connecting()
+              : msg.messages_page_reconnecting()}
         <span
-          class={[
-            'size-1.5 rounded-full',
-            live === 'live' ? 'bg-emerald-500' : 'animate-pulse bg-amber-500',
-          ]}
-          aria-hidden="true"
-        ></span>
-        {live === 'live' ? msg.messages_page_live() : live === 'connecting' ? msg.messages_page_connecting() : msg.messages_page_reconnecting()}
-      </span>
-      <button
-        type="button"
-        class="grid size-8 place-items-center rounded-md border border-border bg-background text-foreground/70 hover:text-foreground"
-        aria-label={msg.messages_dm_new()}
-        title={msg.messages_dm_new()}
-        data-testid="messages-compose"
-        onclick={openNewDm}><SquarePen class="size-4" /></button
-      >
-    </div>
+          class="grid size-4 place-items-center"
+          data-testid="messages-live"
+          data-state={live}
+          title="{liveWords} · {msg.messages_page_live_title()}"
+        >
+          <span
+            class={[
+              'size-1.5 rounded-full',
+              live === 'live' ? 'bg-emerald-500' : 'animate-pulse bg-amber-500',
+            ]}
+            aria-hidden="true"
+          ></span>
+          <span class="sr-only">{liveWords}</span>
+        </span>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={msg.messages_dm_new()}
+          title={msg.messages_dm_new()}
+          data-testid="messages-compose"
+          onclick={openNewDm}><SquarePen class="size-4" /></Button
+        >
+      {/snippet}
+    </PageTitle>
 
     <NotificationsBanner />
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-2 py-3">
+    <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
       {@render sectionHeader(
         msg.messages_page_channels(),
         channelsOpen,
@@ -1277,7 +1288,7 @@
   >
     {#if selected}
       {@const dmWith = selected.kind === 'dm' ? dmOthers(selected) : []}
-      <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-5">
+      <header class="flex h-16 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-5">
         <button
           type="button"
           class="-ml-1 grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] @lg:hidden"
@@ -1286,15 +1297,14 @@
           onclick={closeConversation}><ArrowLeft class="size-4" /></button
         >
         {#if selected.kind === 'dm' && dmWith.length === 1}
-          <span class="relative shrink-0">
-            <UserAvatar name={dmWith[0].name} image={dmWith[0].image} size="sm" />
-            <PresenceDot
-              presence={presenceFor(dmWith[0].id)}
-              {now}
-              class="absolute -right-1 -bottom-1"
-              testid="messages-header-presence"
-            />
-          </span>
+          <UserAvatar
+            name={dmWith[0].name}
+            image={dmWith[0].image}
+            size="sm"
+            presence={presenceFor(dmWith[0].id)}
+            {now}
+            dotTestid="messages-header-presence"
+          />
         {/if}
         <div class="min-w-0 flex-1">
           <h2
@@ -1425,15 +1435,14 @@
                       data-testid="messages-member"
                       data-status={status.status}
                     >
-                      <span class="relative shrink-0">
-                        <UserAvatar name={p.name} image={p.image ?? null} size="sm" />
-                        <PresenceDot
-                          presence={status}
-                          {now}
-                          class="absolute -right-1 -bottom-1"
-                          testid="messages-member-presence"
-                        />
-                      </span>
+                      <UserAvatar
+                        name={p.name}
+                        image={p.image ?? null}
+                        size="sm"
+                        presence={status}
+                        {now}
+                        dotTestid="messages-member-presence"
+                      />
                       <span class="min-w-0 flex-1">
                         <span class="flex items-center gap-1.5 truncate text-sm"
                           >{#if p.kind === 'coworker'}<a
@@ -1645,7 +1654,7 @@
       aria-label={msg.messages_page_thread()}
       data-testid="messages-thread"
     >
-      <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
+      <header class="flex h-16 shrink-0 items-center gap-2 border-b border-border px-4">
         <div class="min-w-0 flex-1">
           <h2 class="text-base font-bold">{msg.messages_page_thread()}</h2>
           <p class="truncate text-xs text-muted-foreground">

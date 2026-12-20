@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Button, Dialog, Input, Label, UserAvatar, type PresenceView, PresenceDot } from 'eigen-sdk/official/ui'
+  import { Button, Dialog, Input, Label, UserAvatar, type PresenceView } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { NEW_CONVERSATION_DIALOG_CLASS, NEW_CONVERSATION_DIALOG_STYLE, NEW_CONVERSATION_FORM_STYLE, personLabel, toggle, type PickPerson } from './new-conversation'
 
@@ -116,14 +116,7 @@
                 checked={channelPeople.includes(p.id)}
                 onchange={() => (channelPeople = toggle(channelPeople, p.id))}
               />
-              <span class="relative shrink-0">
-                <UserAvatar name={personLabel(p)} image={p.image ?? null} size="xs" />
-                <PresenceDot
-                  presence={presenceFor(p.id)}
-                  {now}
-                  class="absolute -right-1 -bottom-1"
-                />
-              </span>
+              <UserAvatar name={personLabel(p)} image={p.image ?? null} size="xs" presence={presenceFor(p.id)} {now} />
               <span class="min-w-0 truncate">{personLabel(p)}</span>
               <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{p.email ?? ''}</span>
             </label>

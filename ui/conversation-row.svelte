@@ -7,7 +7,6 @@
     UserAvatar,
     AiMark,
     type PresenceView,
-    PresenceDot,
     type CompanyPresence,
     PresenceStack,
     stackWidth,
@@ -72,10 +71,15 @@
         {/if}
       </span>
     {:else if dmWith.length === 1}
-      <span class="relative shrink-0">
-        <UserAvatar name={dmWith[0].name} image={dmWith[0].image} size="xs" testid="messages-dm-avatar" />
-        <PresenceDot presence={presenceOf(dmWith[0].id)} {now} class="absolute -right-1 -bottom-1" testid="messages-dm-presence" />
-      </span>
+      <UserAvatar
+        name={dmWith[0].name}
+        image={dmWith[0].image}
+        size="xs"
+        testid="messages-dm-avatar"
+        presence={presenceOf(dmWith[0].id)}
+        {now}
+        dotTestid="messages-dm-presence"
+      />
     {:else}
       <span
         class={[
