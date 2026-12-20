@@ -1168,7 +1168,7 @@
     data-testid="messages-list"
   >
     <!-- The one title slot (core PageTitle, owner 2026-12-20): mark + title in the pane's first
-         64px row, 24px from its left edge, new message on the right, the hairline under it. The
+         80px row, 24px from its left and top edges, new message on the right, the hairline under it. The
          live state is a dot here (its words are the tooltip and the accessible name) so the row
          keeps one line in the 300px list (260px wrapped it by a few pixels, owner 2026-12-20). -->
     <PageTitle title={msg.messages_page_title()} part="messages" class="border-b border-border px-6">
@@ -1288,7 +1288,7 @@
   >
     {#if selected}
       {@const dmWith = selected.kind === 'dm' ? dmOthers(selected) : []}
-      <header class="flex h-16 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-5">
+      <header class="flex h-20 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-5">
         <button
           type="button"
           class="-ml-1 grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] @lg:hidden"
@@ -1654,7 +1654,7 @@
       aria-label={msg.messages_page_thread()}
       data-testid="messages-thread"
     >
-      <header class="flex h-16 shrink-0 items-center gap-2 border-b border-border px-4">
+      <header class="flex h-20 shrink-0 items-center gap-2 border-b border-border px-4">
         <div class="min-w-0 flex-1">
           <h2 class="text-base font-bold">{msg.messages_page_thread()}</h2>
           <p class="truncate text-xs text-muted-foreground">
