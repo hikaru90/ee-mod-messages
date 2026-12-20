@@ -1161,7 +1161,7 @@
   <!-- ── Sidebar: channels and direct messages (on phones: the whole page until one is open) ── -->
   <nav
     class={[
-      'min-h-0 w-full shrink-0 flex-col border-border bg-foreground/[0.025] md:flex md:w-[260px] md:border-r',
+      'min-h-0 w-full shrink-0 flex-col border-border bg-foreground/[0.025] @lg:flex @lg:w-[260px] @lg:border-r',
       selectedId ? 'hidden' : 'flex',
     ]}
     aria-label={msg.messages_page_conversations()}
@@ -1270,7 +1270,7 @@
   <section
     class={[
       'min-h-0 min-w-0 flex-1 flex-col',
-      thread ? 'hidden xl:flex' : selectedId ? 'flex' : 'hidden md:flex',
+      thread ? 'hidden @5xl:flex' : selectedId ? 'flex' : 'hidden @lg:flex',
     ]}
     aria-label={msg.messages_page_conversation()}
     data-testid="messages-conversation-view"
@@ -1280,7 +1280,7 @@
       <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-5">
         <button
           type="button"
-          class="-ml-1 grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] md:hidden"
+          class="-ml-1 grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] @lg:hidden"
           aria-label={msg.messages_page_back()}
           data-testid="messages-back"
           onclick={closeConversation}><ArrowLeft class="size-4" /></button
@@ -1641,7 +1641,7 @@
   <!-- ── Thread pane ── -->
   {#if thread && selected}
     <aside
-      class="flex min-h-0 w-full min-w-0 flex-col border-border bg-background md:border-l xl:w-[400px] xl:shrink-0"
+      class="flex min-h-0 w-full min-w-0 flex-col border-border bg-background @lg:border-l @5xl:w-[400px] @5xl:shrink-0"
       aria-label={msg.messages_page_thread()}
       data-testid="messages-thread"
     >
