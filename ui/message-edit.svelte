@@ -43,8 +43,8 @@
   ></textarea>
   <div class="flex items-center gap-2">
     {#if !voiceActive}
-      <Button size="sm" variant="outline" onclick={oncancel}>{m.messages_cancel()}</Button>
-      <Button size="sm" onclick={() => onsave(draft)} data-testid="messages-edit-save">{m.messages_save()}</Button>
+      <Button variant="outline" onclick={oncancel}>{m.messages_cancel()}</Button>
+      <Button onclick={() => onsave(draft)} data-testid="messages-edit-save">{m.messages_save()}</Button>
       <span class="text-xs text-muted-foreground">{m.messages_edit_hint()}</span>
     {/if}
     <VoiceDictation

@@ -1494,7 +1494,6 @@
           >
             <Button
               variant="outline"
-              size="sm"
               disabled={loadingEarlier}
               onclick={loadEarlier}
               data-testid="messages-load-earlier"
