@@ -15,7 +15,7 @@ import { canUse, conversationTitle, isId, MessagesError, type MessagesDeps } fro
  * themselves — a conversation by Messages' own `canUse` (a DM only to its
  * participants), a Drive file/folder by Drive's access check (through
  * WhereDrivePort, Drive's public seam). Switched off ("Share where I am"),
- * nobody else sees the place. Co-workers have no where.
+ * nobody else sees the place. A co-worker is where its latest tool calls were (the core beats it).
  */
 
 export type PresencePort = Pick<
@@ -170,14 +170,19 @@ export function whereFilter(
   }
 }
 
-const coworkerEntry = (userId: string, s: Map<string, CoworkerPresenceStatus>): PresenceEntry => ({
-  userId,
-  status: s.get(userId) ?? 'paused',
-  doNotDisturb: false,
-  lastSeenAt: null,
-  where: null,
-  shareWhere: false,
-})
+/**
+ * A co-worker's entry: its fact status, and where it is working — the module of its latest tool
+ * calls, beaten into the tracker by the core (owner 2026-12-21: "show AI coworkers also"), filtered
+ * for the viewer like a person's place. Paused: nowhere.
+ */
+const coworkerEntry = (
+  userId: string,
+  s: Map<string, CoworkerPresenceStatus>,
+  where: WhereView | null = null,
+): PresenceEntry => {
+  const status = s.get(userId) ?? 'paused'
+  return { userId, status, doNotDisturb: false, lastSeenAt: null, where: status === 'paused' ? null : where, shareWhere: where !== null }
+}
 
 /**
  * Everyone's (or one person's) presence as `viewerId` may see it — the read
@@ -200,7 +205,7 @@ export async function presenceFor(
   const statuses = asked.some((person) => person.kind === 'coworker') ? await coworkers.statuses() : new Map()
   const out: PresenceEntry[] = []
   for (const person of asked) {
-    if (person.kind === 'coworker') out.push(coworkerEntry(person.id, statuses))
+    if (person.kind === 'coworker') out.push(coworkerEntry(person.id, statuses, await filter(p.get(person.id))))
     else {
       const presence = p.get(person.id)
       out.push({ ...presence, where: await filter(presence) })
@@ -237,6 +242,11 @@ export async function presenceStreamFor(
       const sent = new Map<string, string>()
       const toEntry = async (x: Presence): Promise<PresenceEntry> => ({ ...x, where: await filter(x) })
       let told = await coworkers.statuses()
+      const coworkerNow = async (id: string) => coworkerEntry(id, told, await filter(p.get(id)))
+      const sendCoworkers = async (ids: readonly string[]) => {
+        const entries = await Promise.all(ids.map(coworkerNow))
+        if (!stopped && entries.length) send({ people: entries, replace: false })
+      }
       let stopped = false
       // Every send runs through one chain: the snapshot first, then changes in the order they happened.
       let chain = Promise.resolve()
@@ -256,12 +266,15 @@ export async function presenceStreamFor(
           if (stopped) return
           const changed = [...coworkerIds].filter((id) => (now.get(id) ?? 'paused') !== (told.get(id) ?? 'paused'))
           told = now
-          if (changed.length) send({ people: changed.map((id) => coworkerEntry(id, now)), replace: false })
+          if (changed.length) await sendCoworkers(changed)
         }, 'co-worker presence')
       // Subscribe and snapshot in the same tick: no change falls between them.
       const unsubscribeTracker = p.subscribe((changed) => {
         const humans = changed.filter((c) => !view.isHidden(c.userId) && !coworkerIds.has(c.userId))
         if (humans.length) enqueue(() => sendChanged(humans), 'presence change')
+        // A co-worker's place moved (its tool calls, or the sweep took it away).
+        const placed = changed.filter((c) => coworkerIds.has(c.userId) && !view.isHidden(c.userId)).map((c) => c.userId)
+        if (placed.length) enqueue(() => sendCoworkers(placed), 'co-worker place')
       })
       const unsubscribeCoworkers = coworkers.subscribe(onCoworkers)
       const unsubscribe = () => {
@@ -274,7 +287,7 @@ export async function presenceStreamFor(
         const entries: PresenceEntry[] = []
         for (const person of people) {
           const x = snapshot.get(person.id)
-          entries.push(x ? await toEntry(x) : coworkerEntry(person.id, told))
+          entries.push(x ? await toEntry(x) : await coworkerNow(person.id))
         }
         if (stopped) return
         for (const e of entries) if (!coworkerIds.has(e.userId)) sent.set(e.userId, JSON.stringify(e))
