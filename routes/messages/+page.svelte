@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Heading } from 'eigen-sdk/official/ui'
   import type { DriveFileOption } from '../../ui/composer'
   import type { Mentionable } from '../../ui/mention'
   import type { load } from './+page.server'
@@ -1131,25 +1132,21 @@
   onadd: () => void,
 )}
   <div class="group/section flex h-8 items-center gap-1 px-1">
-    <button
-      type="button"
-      class="flex min-w-0 flex-1 items-center gap-1 rounded-md px-1 py-1 text-left text-[13px] font-semibold text-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground"
+    <Button
+      variant="ghost"
+      size="xs"
+      class="min-w-0 flex-1 justify-start text-foreground/70"
       aria-expanded={open}
       onclick={ontoggle}
     >
-      <ChevronDown
-        class={['size-3.5 shrink-0 transition-transform', open ? '' : '-rotate-90']}
-        aria-hidden="true"
-      />
+      <ChevronDown class={['transition-transform', open ? '' : '-rotate-90']} aria-hidden="true" />
       <span class="truncate">{label}</span>
-    </button>
-    <button
-      type="button"
-      class="grid size-6 shrink-0 place-items-center rounded-md text-foreground/60 hover:bg-foreground/[0.08] hover:text-foreground"
+    </Button>
+    <Button variant="ghost" size="icon-xs" class="shrink-0 text-foreground/60 hover:bg-foreground/[0.08]"
       aria-label={addLabel}
       title={addLabel}
       data-testid={addTestid}
-      onclick={onadd}><Plus class="size-4" /></button
+      onclick={onadd}><Plus /></Button
     >
   </div>
 {/snippet}
@@ -1180,7 +1177,7 @@
               ? msg.messages_page_connecting()
               : msg.messages_page_reconnecting()}
         <span
-          class="grid size-4 place-items-center"
+          class="flex size-4 items-center justify-center"
           data-testid="messages-live"
           data-state={live}
           title="{liveWords} · {msg.messages_page_live_title()}"
@@ -1200,7 +1197,7 @@
           aria-label={msg.messages_dm_new()}
           title={msg.messages_dm_new()}
           data-testid="messages-compose"
-          onclick={openNewDm}><SquarePen class="size-4" /></Button
+          onclick={openNewDm}><SquarePen /></Button
         >
       {/snippet}
     </PageTitle>
@@ -1220,17 +1217,17 @@
         <ul class="mt-0.5 flex flex-col gap-px" data-testid="messages-channels">
           {#each channels as c (c.id)}{@render conversationRow(c)}{/each}
           <li>
-            <button
-              type="button"
-              class="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[15px] text-foreground/60 hover:bg-foreground/[0.06] hover:text-foreground"
+            <Button
+              variant="ghost"
+              class="w-full justify-start text-foreground/60"
               data-testid="messages-add-channel-row"
               onclick={openNewChannel}
             >
-              <span class="grid size-5 place-items-center rounded-md bg-foreground/[0.08]"
-                ><Plus class="size-3.5" aria-hidden="true" /></span
+              <span class="flex size-5 items-center justify-center rounded-md bg-foreground/[0.08]"
+                ><Plus class="size-3" aria-hidden="true" /></span
               >
               {msg.messages_page_add_channel()}
-            </button>
+            </Button>
           </li>
         </ul>
       {/if}
@@ -1255,14 +1252,15 @@
       {/if}
 
       <!-- Questions for colleagues live with Messages now (wish b3333130): the page keeps its address. -->
-      <a
+      <Button
         href={resolve('/m/memory/questions')}
-        class="mt-4 flex h-8 w-full items-center gap-2 rounded-md px-2 text-[15px] text-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground"
+        variant="ghost"
+        class="mt-4 w-full justify-start text-foreground/70"
         data-testid="messages-questions-link"
       >
-        <MessageCircleQuestion class="size-4" aria-hidden="true" />
+        <MessageCircleQuestion aria-hidden="true" />
         {msg.messages_questions_to_members()}
-      </a>
+      </Button>
     </div>
 
     <!-- My status lives in the main sidebar now (round 6, X5); only a broken status feed shows here. -->
@@ -1289,12 +1287,10 @@
     {#if selected}
       {@const dmWith = selected.kind === 'dm' ? dmOthers(selected) : []}
       <header class="flex h-20 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-5">
-        <button
-          type="button"
-          class="-ml-1 grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] @lg:hidden"
+        <Button variant="ghost" size="icon" class="-ml-1 text-muted-foreground @lg:hidden"
           aria-label={msg.messages_page_back()}
           data-testid="messages-back"
-          onclick={closeConversation}><ArrowLeft class="size-4" /></button
+          onclick={closeConversation}><ArrowLeft /></Button
         >
         {#if selected.kind === 'dm' && dmWith.length === 1}
           <UserAvatar
@@ -1307,8 +1303,10 @@
           />
         {/if}
         <div class="min-w-0 flex-1">
-          <h2
-            class="flex min-w-0 items-center gap-1 text-base font-bold"
+          <Heading
+            level={3}
+            as="h2"
+            class="gap-1"
             data-testid="messages-title"
           >
             {#if selected.kind === 'channel'}
@@ -1321,7 +1319,7 @@
               <form class="flex min-w-0 items-center gap-1" onsubmit={saveRename} data-testid="messages-rename-form">
                 <!-- svelte-ignore a11y_autofocus -->
                 <input
-                  class="h-7 min-w-0 rounded-md border border-border bg-background px-2 text-sm font-normal"
+                  class="h-7 min-w-0 rounded-md border border-border bg-background px-2 type-body font-normal"
                   aria-label={msg.messages_page_rename_label()}
                   placeholder={msg.messages_page_rename()}
                   maxlength="80"
@@ -1332,21 +1330,19 @@
                   }}
                   data-testid="messages-rename-input"
                 />
-                <button type="submit" class="h-7 rounded-md border border-border px-2 text-xs font-semibold" disabled={renameSaving}
-                  >{msg.messages_save()}</button
+                <Button type="submit" variant="outline" size="xs" disabled={renameSaving}
+                  >{msg.messages_save()}</Button
                 >
               </form>
             {:else}
               <span class="truncate">{selected.title}</span>
               {#if isGroupChat(selected)}
-                <button
-                  type="button"
-                  class="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06]"
+                <Button variant="ghost" size="icon-xs" class="shrink-0 text-muted-foreground"
                   aria-label={msg.messages_page_rename()}
                   title={msg.messages_page_rename()}
                   data-testid="messages-rename"
                   onclick={() => (renaming = { id: selected!.id, name: selected!.named ? selected!.title : '' })}
-                  ><Pencil class="size-3.5" /></button
+                  ><Pencil /></Button
                 >
               {/if}
             {/if}
@@ -1397,9 +1393,8 @@
         {/key}
         <div class="relative shrink-0">
           {#if members}
-            <button
-              type="button"
-              class="flex h-8 items-center gap-1.5 rounded-md border border-border px-1.5 pr-2 text-xs font-semibold hover:bg-foreground/[0.04]"
+            <Button
+              variant="outline"
               aria-label={membersLabel(members.length)}
               aria-expanded={membersOpen}
               data-testid="messages-members"
@@ -1411,14 +1406,14 @@
                   <UserAvatar
                     name={p.name}
                     image={p.image ?? null}
-                    size="xs"
+                    size="sm"
                     class="ring-2 ring-background"
                     testid="messages-member-avatar"
                   />
                 {/each}
               </span>
               <span class="tabular-nums">{members.length}</span>
-            </button>
+            </Button>
             {#if membersOpen}
               <div
                 class="absolute top-full right-0 z-30 mt-1 w-64 rounded-lg border border-border bg-popover p-1 shadow-lg"
@@ -1465,8 +1460,8 @@
               </div>
             {/if}
           {:else if membersError}
-            <span class="flex items-start gap-1 text-xs" title={membersError.error}>
-              <Users class="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-destructive" aria-hidden="true" />
+            <span class="flex items-center gap-1 type-small" title={membersError.error}>
+              <Users class="size-3 shrink-0 text-red-600 dark:text-destructive" aria-hidden="true" />
               <ErrorNotice
                 class="text-xs"
                 testid="messages-members-error"
@@ -1502,10 +1497,10 @@
           </div>
         {:else if messages.length > 0}
           <div class="px-5 pt-8 pb-2">
-            <p class="text-lg font-bold">
+            <Heading level={2} as="p">
               {selected.kind === 'channel' ? `#${selected.title}` : selected.title}
-            </p>
-            <p class="text-sm text-muted-foreground">
+            </Heading>
+            <p class="type-body text-muted-foreground">
               {selected.kind === 'channel'
                 ? `${msg.messages_page_beginning_channel({ name: selected.title })}${selected.topic ? ` ${selected.topic}` : ''}`
                 : msg.messages_page_beginning_dm()}
@@ -1513,10 +1508,10 @@
           </div>
         {/if}
         {#if messages.length === 0}
-          <div class="grid h-full place-items-center p-8 text-center" data-testid="messages-empty">
+          <div class="flex h-full items-center justify-center p-8 text-center" data-testid="messages-empty">
             <div>
-              <p class="text-base font-semibold">{msg.messages_page_empty()}</p>
-              <p class="mt-1 text-sm text-muted-foreground">
+              <Heading level={3} as="p" class="justify-center">{msg.messages_page_empty()}</Heading>
+              <p class="mt-1 type-body text-muted-foreground">
                 {msg.messages_page_empty_line()}
               </p>
             </div>
@@ -1635,10 +1630,10 @@
         {/snippet}
       </MessageComposer>
     {:else}
-      <div class="grid flex-1 place-items-center p-8 text-center">
+      <div class="flex flex-1 items-center justify-center p-8 text-center">
         <div>
-          <p class="text-base font-semibold">{msg.messages_page_pick()}</p>
-          <p class="mt-1 text-sm text-muted-foreground">
+          <Heading level={3} as="p" class="justify-center">{msg.messages_page_pick()}</Heading>
+          <p class="mt-1 type-body text-muted-foreground">
             {msg.messages_page_pick_line()}
           </p>
         </div>
@@ -1655,17 +1650,15 @@
     >
       <header class="flex h-20 shrink-0 items-center gap-2 border-b border-border px-4">
         <div class="min-w-0 flex-1">
-          <h2 class="text-base font-bold">{msg.messages_page_thread()}</h2>
-          <p class="truncate text-xs text-muted-foreground">
+          <Heading level={3} as="h2">{msg.messages_page_thread()}</Heading>
+          <p class="truncate type-small text-muted-foreground">
             {selected.kind === 'channel' ? `#${selected.title}` : selected.title}
           </p>
         </div>
-        <button
-          type="button"
-          class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+        <Button variant="ghost" size="icon" class="text-muted-foreground"
           aria-label={msg.messages_page_close_thread()}
           data-testid="messages-thread-close"
-          onclick={closeThread}><X class="size-4" /></button
+          onclick={closeThread}><X /></Button
         >
       </header>
       <div
@@ -1755,11 +1748,9 @@
         <span class="block truncate font-medium">{f.name}</span>
         <span class="block truncate text-muted-foreground">{msg.messages_file_link_pending({ where: f.pathLabel })}</span>
       </span>
-      <button
-        type="button"
-        class="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+      <Button variant="ghost" size="icon-xs" class="shrink-0 text-muted-foreground"
         aria-label={msg.messages_file_link_remove({ name: f.name })}
-        onclick={onremove}><X class="size-3.5" /></button
+        onclick={onremove}><X /></Button
       >
     </span>
   </div>
@@ -1789,7 +1780,7 @@
               />
               {#if p.status === 'uploading'}
                 <span
-                  class="absolute inset-0 grid place-items-center bg-background/60"
+                  class="absolute inset-0 flex items-center justify-center bg-background/60"
                   aria-label={msg.messages_page_uploading()}
                 >
                   <LoaderCircle class="size-4 animate-spin text-foreground" aria-hidden="true" />
@@ -1814,11 +1805,9 @@
                 >{formatSize(p.file.size)}</span
               >{/if}
           </span>
-          <button
-            type="button"
-            class="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+          <Button variant="ghost" size="icon-xs" class="shrink-0 text-muted-foreground"
             aria-label={msg.messages_page_remove_file({ name: p.name })}
-            onclick={() => removePending(p.key, target)}><X class="size-3.5" /></button
+            onclick={() => removePending(p.key, target)}><X /></Button
           >
         </li>
       {/each}

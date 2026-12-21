@@ -11,6 +11,7 @@
 </script>
 
 <script lang="ts">
+  import { Button } from 'eigen-sdk/official/ui'
   import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark'
   import X from '@lucide/svelte/icons/x'
   import { onMount } from 'svelte'
@@ -111,9 +112,7 @@
   const count = $derived(questions?.length ?? 0)
 </script>
 
-<button
-  type="button"
-  class="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2 text-xs font-semibold hover:bg-foreground/[0.04]"
+<Button variant="outline" class="shrink-0"
   aria-label={msg.messages_dm_questions_label({ name: person.name })}
   title={msg.messages_dm_questions_label({ name: person.name })}
   aria-haspopup="dialog"
@@ -122,12 +121,12 @@
   data-count={count}
   onclick={() => setOpen(true)}
 >
-  <MessageCircleQuestion class="size-4" aria-hidden="true" />
+  <MessageCircleQuestion aria-hidden="true" />
   <span class="hidden sm:inline">{msg.messages_dm_questions()}</span>
   {#if count > 0}
     <span class="tabular-nums" data-testid="messages-dm-questions-count">{count}</span>
   {/if}
-</button>
+</Button>
 
 <Dialog.Root {open} onOpenChange={setOpen}>
   <Dialog.Content
@@ -176,11 +175,10 @@
                   maxlength="4000"
                   bind:value={drafts[q.id]}
                 />
-                <button
+                <Button variant="outline" class="shrink-0"
                   type="submit"
-                  class="h-8 shrink-0 rounded-md border border-border px-2 text-xs font-semibold hover:bg-foreground/[0.04] disabled:opacity-50"
                   disabled={answering !== null || !(drafts[q.id] ?? '').trim()}
-                  >{msg.messages_dm_questions_answer()}</button
+                  >{msg.messages_dm_questions_answer()}</Button
                 >
               </form>
             {/if}
@@ -188,7 +186,7 @@
         {/each}
       </ul>
     {:else if questions}
-      <p class="text-sm text-muted-foreground" data-testid="messages-dm-questions-empty">
+      <p class="type-body text-muted-foreground" data-testid="messages-dm-questions-empty">
         {msg.messages_dm_questions_empty()}
       </p>
     {/if}
@@ -197,7 +195,7 @@
       <DictationField field={inputEl} kind="input" testid="messages-dm-questions-voice" class="flex-1">
         <input
           bind:this={inputEl}
-          class="h-8 w-full min-w-0 rounded-md border border-border bg-background pr-9 pl-2 text-sm"
+          class="h-8 w-full min-w-0 rounded-md border border-border bg-background pr-9 pl-2 type-body"
           aria-label={msg.messages_dm_questions_ask_label({ name: person.name })}
           placeholder={msg.messages_dm_questions_ask_placeholder({ name: person.name })}
           maxlength="500"
@@ -205,19 +203,18 @@
           data-testid="messages-dm-questions-input"
         />
       </DictationField>
-      <button
+      <Button variant="outline" class="shrink-0"
         type="submit"
-        class="h-8 shrink-0 rounded-md border border-border px-2 text-xs font-semibold hover:bg-foreground/[0.04] disabled:opacity-50"
-        disabled={sending || !text.trim()}>{msg.messages_dm_questions_ask()}</button
+        disabled={sending || !text.trim()}>{msg.messages_dm_questions_ask()}</Button
       >
     </form>
     {#if asked}
-      <p class="text-xs text-muted-foreground" role="status" data-testid="messages-dm-questions-asked">
+      <p class="type-small text-muted-foreground" role="status" data-testid="messages-dm-questions-asked">
         {msg.messages_dm_questions_asked({ name: person.name })}
       </p>
     {/if}
     {#if answered}
-      <p class="text-xs text-muted-foreground" role="status" data-testid="messages-dm-questions-answered">
+      <p class="type-small text-muted-foreground" role="status" data-testid="messages-dm-questions-answered">
         {msg.messages_dm_questions_answered({ name: person.name })}
       </p>
     {/if}

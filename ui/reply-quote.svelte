@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Item } from 'eigen-sdk/official/ui'
+  import { Button } from 'eigen-sdk/official/ui'
   import ImageIcon from '@lucide/svelte/icons/image'
   import Mic from '@lucide/svelte/icons/mic'
   import Paperclip from '@lucide/svelte/icons/paperclip'
@@ -47,22 +49,22 @@
   <span class="h-auto w-0.5 shrink-0 self-stretch rounded-full bg-primary/60" aria-hidden="true"></span>
   <span class="min-w-0 flex-1">
     {#if quote.deleted}
-      <span class="block text-xs leading-5 text-muted-foreground italic" data-testid="reply-quote-deleted">{m.messages_quote_deleted()}</span>
+      <span class="block type-small text-muted-foreground italic" data-testid="reply-quote-deleted">{m.messages_quote_deleted()}</span>
     {:else}
-      <span class="block truncate text-xs leading-5 font-semibold text-foreground" data-testid="reply-quote-author"
+      <span class="block truncate type-small font-semibold text-foreground" data-testid="reply-quote-author"
         >{composer ? m.messages_quote_replying_to({ name: String(quote.authorName) }) : quote.authorName}</span
       >
-      <span class="flex min-w-0 items-center gap-1 text-xs leading-5 text-muted-foreground">
+      <span class="flex min-w-0 items-center gap-1 type-small text-muted-foreground">
         {#if quote.attachment}
           <span class="inline-flex shrink-0 items-center gap-1" data-testid="reply-quote-file" data-kind={quote.attachment.kind}>
-            {#if quote.attachment.kind === 'voice'}<Mic class="size-3.5" aria-hidden="true" />{:else if quote.attachment.kind === 'image'}<ImageIcon
-                class="size-3.5"
+            {#if quote.attachment.kind === 'voice'}<Mic class="size-3" aria-hidden="true" />{:else if quote.attachment.kind === 'image'}<ImageIcon
+                class="size-3"
                 aria-hidden="true"
-              />{:else}<Paperclip class="size-3.5" aria-hidden="true" />{/if}
+              />{:else}<Paperclip class="size-3" aria-hidden="true" />{/if}
             {#if !quote.snippet}<span class="truncate">{fileText}</span>{/if}
           </span>
         {:else if quote.call}
-          <Phone class="size-3.5 shrink-0" aria-hidden="true" /><span>{m.messages_quote_call()}</span>
+          <Phone class="size-3 shrink-0" aria-hidden="true" /><span>{m.messages_quote_call()}</span>
         {/if}
         {#if quote.snippet}<span class="truncate" data-testid="reply-quote-snippet">{quote.snippet}</span>{/if}
       </span>
@@ -73,25 +75,27 @@
 {#if composer}
   <div class="mx-3 mt-2.5 flex items-stretch gap-2 rounded-lg bg-foreground/[0.04] py-1.5 pr-1 pl-2" data-testid="reply-preview">
     {@render content()}
-    <button
-      type="button"
-      class="grid size-6 shrink-0 place-items-center self-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+    <Button variant="ghost" size="icon-xs" class="shrink-0 self-center text-muted-foreground"
       aria-label={m.messages_quote_cancel()}
       title={m.messages_quote_cancel_title()}
       data-testid="reply-preview-cancel"
-      onclick={() => ondismiss?.()}><X class="size-3.5" /></button
+      onclick={() => ondismiss?.()}><X /></Button
     >
   </div>
 {:else}
-  <button
-    type="button"
-    class="mt-0.5 mb-1 flex w-full max-w-md min-w-0 items-stretch gap-2 rounded-lg bg-foreground/[0.04] py-1 pr-2 pl-2 text-left hover:bg-foreground/[0.07] disabled:cursor-default disabled:hover:bg-foreground/[0.04]"
-    aria-label={quote.deleted ? label : m.messages_quote_show({ label })}
-    disabled={quote.deleted}
-    data-testid="reply-quote"
-    data-reply-to={quote.id}
-    onclick={() => onopen?.()}
-  >
-    {@render content()}
-  </button>
+  <Item.Root variant="muted" size="xs" class="mt-0.5 mb-1 max-w-md min-w-0 flex-nowrap items-stretch text-left hover:bg-foreground/[0.07] disabled:cursor-default disabled:hover:bg-muted/50">
+    {#snippet child({ props })}
+      <button
+        type="button"
+        {...props}
+        aria-label={quote.deleted ? label : m.messages_quote_show({ label })}
+        disabled={quote.deleted}
+        data-testid="reply-quote"
+        data-reply-to={quote.id}
+        onclick={() => onopen?.()}
+      >
+        {@render content()}
+      </button>
+    {/snippet}
+  </Item.Root>
 {/if}

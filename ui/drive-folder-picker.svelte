@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Item } from 'eigen-sdk/official/ui'
   import SearchIcon from '@lucide/svelte/icons/search'
   import type { DriveFolderOption } from './composer'
   import Folder from '@lucide/svelte/icons/folder'
@@ -143,7 +144,7 @@
         bind:value={query}
         type="search"
         role="searchbox"
-        class="surface-rim h-8 w-full min-w-0 rounded-md bg-card pr-3 pl-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        class="surface-rim h-8 w-full min-w-0 rounded-md bg-card pr-3 pl-9 type-body text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
         placeholder={m.messages_folder_picker_search()}
         aria-label={m.messages_folder_picker_search()}
         aria-controls={listId}
@@ -157,17 +158,17 @@
 
   {#if error}
     <ErrorNotice
-      class="items-center px-3 py-5 text-center text-xs"
+      class="items-center px-3 py-5 text-center type-small"
       error={error.error}
       agent={error.agent}
       attempted="Loading Drive folders"
     />
   {:else if loading && folders.length === 0}
-    <p class="px-3 py-5 text-center text-sm text-muted-foreground" role="status">
+    <p class="px-3 py-5 text-center type-body text-muted-foreground" role="status">
       {m.messages_folder_picker_loading()}
     </p>
   {:else if folders.length === 0}
-    <p class="px-3 py-5 text-center text-sm text-muted-foreground">
+    <p class="px-3 py-5 text-center type-body text-muted-foreground">
       {query.trim()
         ? m.messages_folder_picker_no_match({ query: query.trim() })
         : m.messages_folder_picker_none()}
@@ -181,27 +182,26 @@
     >
       {#each folders as f, i (f.id)}
         <li role="presentation">
-          <button
-            type="button"
-            role="option"
-            aria-selected={i === activeIndex}
-            class={[
-              'flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              i === activeIndex
-                ? 'bg-foreground/[0.08] text-foreground'
-                : 'hover:bg-foreground/[0.04]',
-            ]}
-            data-testid="drive-folder-option"
-            data-id={f.id}
-            onmousemove={() => (activeIndex = i)}
-            onclick={() => onpick(f)}
-          >
-            <Folder class="size-4 shrink-0 text-primary" aria-hidden="true" />
-            <span class="min-w-0 flex-1">
-              <span class="block truncate font-medium">{f.name}</span>
-              <span class="block truncate text-xs text-muted-foreground">{f.pathLabel}</span>
-            </span>
-          </button>
+          <Item.Root size="xs" class={['text-left', i === activeIndex && 'bg-foreground/[0.08] text-foreground']}>
+            {#snippet child({ props })}
+              <button
+                type="button"
+                role="option"
+                aria-selected={i === activeIndex}
+                {...props}
+                data-testid="drive-folder-option"
+                data-id={f.id}
+                onmousemove={() => (activeIndex = i)}
+                onclick={() => onpick(f)}
+              >
+                <Item.Media><Folder class="size-4 shrink-0 text-primary" aria-hidden="true" /></Item.Media>
+                <Item.Content class="min-w-0">
+                  <Item.Title class="w-full"><span class="truncate">{f.name}</span></Item.Title>
+                  <Item.Description class="truncate">{f.pathLabel}</Item.Description>
+                </Item.Content>
+              </button>
+            {/snippet}
+          </Item.Root>
         </li>
       {/each}
     </ul>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button, Heading } from 'eigen-sdk/official/ui'
   import SearchIcon from '@lucide/svelte/icons/search'
   import Clock from '@lucide/svelte/icons/clock'
   import { onMount, tick } from 'svelte'
@@ -222,19 +223,20 @@
       onkeydown={onGridKey}
     >
       {#if searching && results.length === 0}
-        <p class="px-2 py-6 text-center text-sm text-muted-foreground">
+        <p class="px-2 py-6 text-center type-body text-muted-foreground">
           {m.messages_emoji_no_match({ query: query.trim() })}
         </p>
       {/if}
       {#each sections as s (s.key)}
         {#if s.emoji.length > 0}
-          <h3
+          <Heading
+            level={3}
             id="emoji-section-{s.key}"
-            class="px-1 pt-2 pb-1 text-xs font-medium text-muted-foreground"
+            class="px-1 pt-2 pb-1 text-muted-foreground"
             data-section={s.key}
           >
             {s.label}
-          </h3>
+          </Heading>
           <div
             class="grid grid-cols-8 gap-0.5"
             role="group"
@@ -244,7 +246,7 @@
               {@const id = `${s.key}:${i}`}
               <button
                 type="button"
-                class="grid aspect-square place-items-center rounded-md text-xl leading-none outline-none hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
+                class="flex aspect-square items-center justify-center rounded-md type-title outline-none hover:bg-foreground/[0.06] focus-visible:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
                 tabindex={id === tabStop ? 0 : -1}
                 aria-label={e.label}
                 title={e.label}
@@ -264,20 +266,14 @@
 </div>
 
 {#snippet categoryButton(key: string, name: string, icon: string | null)}
-  <button
-    type="button"
-    class={[
-      'grid h-8 min-w-0 flex-1 place-items-center rounded-md text-base leading-none hover:bg-foreground/[0.06]',
-      current === key && !searching ? 'bg-foreground/[0.06]' : 'opacity-70 hover:opacity-100',
-    ]}
+  <Button
+    variant="ghost"
+    class={['min-w-0 flex-1', current === key && !searching ? 'bg-foreground/[0.06]' : 'opacity-70 hover:opacity-100']}
     aria-label={name}
     title={name}
     aria-current={current === key && !searching ? 'true' : undefined}
     onclick={() => jumpTo(key)}
   >
-    {#if icon}<span aria-hidden="true">{icon}</span>{:else}<Clock
-        class="size-4 text-muted-foreground"
-        aria-hidden="true"
-      />{/if}
-  </button>
+    {#if icon}<span aria-hidden="true">{icon}</span>{:else}<Clock class="text-muted-foreground" aria-hidden="true" />{/if}
+  </Button>
 {/snippet}

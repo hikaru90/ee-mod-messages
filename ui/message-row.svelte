@@ -3,6 +3,8 @@
 </script>
 
 <script lang="ts">
+  import { Item } from 'eigen-sdk/official/ui'
+  import { Button } from 'eigen-sdk/official/ui'
   import Brain from '@lucide/svelte/icons/brain'
   import Download from '@lucide/svelte/icons/download'
   import FileText from '@lucide/svelte/icons/file-text'
@@ -228,7 +230,7 @@
   <div class="w-9 shrink-0">
     {#if grouped}
       <time
-        class="invisible block pt-0.5 text-right text-xs leading-5 text-muted-foreground tabular-nums group-hover/row:visible group-focus-within/row:visible"
+        class="invisible block pt-0.5 text-right type-small text-muted-foreground tabular-nums group-hover/row:visible group-focus-within/row:visible"
         datetime={m.createdAt}
         title={fullFmt.format(at)}
         data-testid="messages-gutter-time">{timeFmt.format(at)}</time
@@ -242,10 +244,10 @@
           aria-hidden="true"
           onclick={() => onopenprofile?.(m.authorId)}
           data-testid="messages-avatar-profile"
-          ><UserAvatar name={m.authorName} image={m.authorImage} size="md" class="mt-0.5" testid="messages-avatar" /></button
+          ><UserAvatar name={m.authorName} image={m.authorImage} size="default" class="mt-0.5" testid="messages-avatar" /></button
         >
       {:else}
-        <UserAvatar name={m.authorName} image={m.authorImage} size="md" class="mt-0.5" testid="messages-avatar" />
+        <UserAvatar name={m.authorName} image={m.authorImage} size="default" class="mt-0.5" testid="messages-avatar" />
       {/if}
     {/if}
   </div>
@@ -256,23 +258,23 @@
         {#if profileOpenable}
           <button
             type="button"
-            class="rounded-sm text-[15px] font-bold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            class="rounded-sm type-label font-bold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             aria-label="{m.authorName}: {msg.coworkers_profile()}"
             onclick={() => onopenprofile?.(m.authorId)}
             data-testid="messages-author">{m.authorName}</button
           >
         {:else}
-          <span class="text-[15px] font-bold" data-testid="messages-author">{m.authorName}</span>
+          <span class="type-label font-bold" data-testid="messages-author">{m.authorName}</span>
         {/if}
         {#if m.authorKind === 'coworker'}<AiMark class="self-center" testid="messages-author-ai" />{/if}
-        <time class="text-xs text-muted-foreground" datetime={m.createdAt} title={fullFmt.format(at)}>{timeFmt.format(at)}</time>
+        <time class="type-small text-muted-foreground" datetime={m.createdAt} title={fullFmt.format(at)}>{timeFmt.format(at)}</time>
       </p>
     {/if}
 
     {#if m.sentBy && !m.deleted}
-      <p class="flex items-center gap-1.5 text-[13px] leading-4 text-muted-foreground" data-testid="messages-sent-by-ai" data-brain={brainSent ? 'true' : undefined}>
+      <p class="flex items-center gap-1.5 type-small text-muted-foreground" data-testid="messages-sent-by-ai" data-brain={brainSent ? 'true' : undefined}>
         {#if brainSent}
-          <span class="mark mark-yellow size-4 rounded-full" aria-hidden="true" data-testid="messages-sent-by-brain-mark"><Brain class="size-2.5" strokeWidth={2} /></span>
+          <span class="mark mark-yellow size-4 rounded-full" aria-hidden="true" data-testid="messages-sent-by-brain-mark"><Brain class="size-3" strokeWidth={2} /></span>
           {msg.messages_sent_by_brain()}
         {:else}
           {msg.messages_sent_by_ai()}
@@ -285,12 +287,12 @@
     {/if}
 
     {#if m.deleted}
-      <p class="text-sm leading-6 text-muted-foreground italic" data-testid="messages-deleted">{msg.messages_row_deleted()}</p>
+      <p class="type-body text-muted-foreground italic" data-testid="messages-deleted">{msg.messages_row_deleted()}</p>
     {:else if m.call}
       {@const answered = m.call.outcome === 'ended'}
       <p
         class={[
-          'mt-0.5 inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm font-medium',
+          'mt-0.5 inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 type-body font-medium',
           answered ? 'border-border bg-foreground/[0.03]' : 'border-destructive/30 bg-destructive/5 text-destructive',
         ]}
         data-testid="messages-call-line"
@@ -306,15 +308,15 @@
         <div class="mt-0.5 mb-1"><VoicePlayer src={voiceClipUrl(m.id, clip.fileId)} durationMs={clip.durationMs} testid="messages-voice" /></div>
       {/each}
       {#if summarized}
-        <div class="message-body text-[15px] leading-6 break-words text-foreground" data-testid="messages-voice-summary">
-          <p class="text-xs font-semibold text-muted-foreground">{msg.messages_voice_summary()}</p>
+        <div class="message-body type-body break-words text-foreground" data-testid="messages-voice-summary">
+          <p class="type-small font-semibold text-muted-foreground">{msg.messages_voice_summary()}</p>
           <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by renderMessageMarkdown (DOMPurify allowlist) -->
           {@html renderMessageMarkdown(m.voiceSummary ?? '', mentions)}
           {#if m.editedAt && !originalOpen}{@render edited(m.editedAt)}{/if}
         </div>
         <button
           type="button"
-          class="my-0.5 min-h-6 rounded-sm text-[13px] font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          class="my-0.5 min-h-6 rounded-sm type-small font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
           aria-expanded={originalOpen}
           data-testid="messages-voice-original"
           onclick={() => (originalOpen = !originalOpen)}
@@ -324,7 +326,7 @@
       {#if summarized && !originalOpen}
         <!-- the transcript waits behind "Show original text" -->
       {:else if m.body}
-        <div class="message-body text-[15px] leading-6 break-words text-foreground" data-testid="messages-body">
+        <div class="message-body type-body break-words text-foreground" data-testid="messages-body">
           <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by renderMessageMarkdown (DOMPurify allowlist) -->
           {@html renderMessageMarkdown(m.body, mentions)}
           {#if m.editedAt}{@render edited(m.editedAt)}{/if}
@@ -355,31 +357,33 @@
               </a>
             {:else}
               <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- fileHref() calls resolve() plus an optional ?from= query string -->
-              <a href={fileHref(f.fileId)}
-                class="flex w-72 max-w-full min-w-0 items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5 hover:border-foreground/25 hover:bg-foreground/[0.02]"
-                data-testid="messages-attachment-file"
-                data-name={f.name}
-              >
-                <span class="grid size-10 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                  <FileText class="size-5" aria-hidden="true" />
-                </span>
-                <span class="min-w-0">
-                  <span class="block truncate text-sm font-semibold">{f.name}</span>
-                  <span class="block text-xs text-muted-foreground">{formatSize(f.size)} · {msg.messages_row_open_in_drive()}</span>
-                </span>
-              </a>
+              <Item.Root variant="outline" class="w-72 max-w-full min-w-0 bg-background">
+                {#snippet child({ props })}
+                  <a href={fileHref(f.fileId)} {...props} data-testid="messages-attachment-file" data-name={f.name}>
+                    <Item.Media class="flex size-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+                      <FileText class="size-5" aria-hidden="true" />
+                    </Item.Media>
+                    <Item.Content class="min-w-0">
+                      <Item.Title class="w-full"><span class="truncate">{f.name}</span></Item.Title>
+                      <Item.Description>{formatSize(f.size)} · {msg.messages_row_open_in_drive()}</Item.Description>
+                    </Item.Content>
+                  </a>
+                {/snippet}
+              </Item.Root>
             {/if}
           {/each}
         </div>
         {#if m.attachments.length >= 2}
           <!-- One zip of every file the reader may open (wish 6d0f6655; registry: messages.download_all). -->
           <!-- eslint-disable svelte/no-navigation-without-resolve -- an API download, not a page -->
-          <a
+          <Button
             href={`/api/messages/conversations/${encodeURIComponent(m.conversationId)}/attachments/zip?message=${encodeURIComponent(m.id)}`}
             download
-            class="mt-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-[13px] font-medium text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
+            variant="ghost"
+            size="xs"
+            class="mt-1.5 text-muted-foreground"
             data-testid="messages-download-all"
-            ><Download class="size-3.5" aria-hidden="true" />{msg.messages_row_download_all({ count: m.attachments.length })}</a
+            ><Download aria-hidden="true" />{msg.messages_row_download_all({ count: m.attachments.length })}</Button
           >
           <!-- eslint-enable svelte/no-navigation-without-resolve -->
         {/if}
@@ -390,35 +394,35 @@
       <div class="mt-1 flex flex-wrap items-center gap-1" data-testid="messages-reactions">
         {#each m.reactions as r (r.emoji)}
           {@const mine = reactedBy(r, me)}
-          <button
-            type="button"
-            class={[
-              'inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs font-medium tabular-nums',
-              mine ? 'border-primary/60 bg-primary/10 text-primary' : 'border-border bg-foreground/[0.03] hover:border-foreground/30',
-            ]}
+          <Button
+            variant="outline"
+            size="xs"
+            class={['rounded-full tabular-nums', mine && 'border-primary/60 bg-primary/10 text-primary']}
             title={reactionTitle(r)}
             aria-label="{r.emoji} {r.userIds.length}: {reactionTitle(r)}"
             aria-pressed={mine}
             data-testid="messages-reaction"
             data-emoji={r.emoji}
             data-count={r.userIds.length}
-            onclick={() => onreact(r.emoji)}><span aria-hidden="true" class="text-sm leading-none">{r.emoji}</span>{r.userIds.length}</button
+            onclick={() => onreact(r.emoji)}><span aria-hidden="true">{r.emoji}</span>{r.userIds.length}</Button
           >
         {/each}
-        <button
-          type="button"
-          class="inline-flex h-6 items-center rounded-full border border-transparent px-1.5 text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:border-border hover:text-foreground focus-visible:opacity-100"
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          class="rounded-full text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
           aria-label={msg.messages_row_add_reaction()}
           title={msg.messages_row_add_reaction()}
-          onclick={togglePicker}><SmilePlus class="size-3.5" /></button
+          onclick={togglePicker}><SmilePlus /></Button
         >
       </div>
     {/if}
 
     {#if !inThread && m.replyCount > 0}
-      <button
-        type="button"
-        class="mt-1 -ml-1 flex max-w-full items-center gap-2 rounded-md border border-transparent px-1 py-0.5 text-left hover:border-border hover:bg-background"
+      <Button
+        variant="ghost"
+        size="xs"
+        class="mt-1 -ml-1 max-w-full justify-start"
         title={threadSummary(m, now)}
         data-testid="messages-thread-link"
         data-count={m.replyCount}
@@ -427,15 +431,15 @@
         {#if repliers.length > 0}
           <span class="flex shrink-0 -space-x-1" aria-hidden="true">
             {#each repliers as p (p.id)}
-              <UserAvatar name={p.name} image={p.image} size="xs" class="ring-2 ring-background" testid="messages-replier" />
+              <UserAvatar name={p.name} image={p.image} size="sm" class="ring-2 ring-background" testid="messages-replier" />
             {/each}
           </span>
         {/if}
-        <span class="truncate text-xs">
+        <span class="truncate">
           <span class="font-semibold text-primary">{replyCount(m.replyCount)}</span>
           {#if m.lastReplyAt}<span class="text-muted-foreground"> · {msg.messages_thread_last_reply({ when: relativeTime(m.lastReplyAt, now) })}</span>{/if}
         </span>
-      </button>
+      </Button>
     {/if}
   </div>
 
@@ -449,53 +453,43 @@
       aria-label={msg.messages_row_actions()}
       data-testid="messages-actions"
     >
-      <button
-        type="button"
-        class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+      <Button variant="ghost" size="icon-xs" class="text-muted-foreground"
         aria-label={msg.messages_row_add_reaction()}
         title={msg.messages_row_add_reaction()}
         data-testid="messages-react"
-        bind:this={reactEl}
-        onclick={togglePicker}><SmilePlus class="size-4" /></button
+        bind:ref={reactEl}
+        onclick={togglePicker}><SmilePlus /></Button
       >
       {#if onquote}
-        <button
-          type="button"
-          class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+        <Button variant="ghost" size="icon-xs" class="text-muted-foreground"
           aria-label={msg.messages_row_reply()}
           title={msg.messages_row_reply_title()}
           data-testid="messages-quote"
-          onclick={() => onquote()}><Reply class="size-4" /></button
+          onclick={() => onquote()}><Reply /></Button
         >
       {/if}
       {#if !inThread}
-        <button
-          type="button"
-          class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+        <Button variant="ghost" size="icon-xs" class="text-muted-foreground"
           aria-label={msg.messages_row_reply_thread()}
           title={msg.messages_row_reply_thread()}
           data-testid="messages-reply"
-          onclick={() => onreply?.()}><MessageSquare class="size-4" /></button
+          onclick={() => onreply?.()}><MessageSquare /></Button
         >
       {/if}
       {#if canEdit}
-        <button
-          type="button"
-          class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+        <Button variant="ghost" size="icon-xs" class="text-muted-foreground"
           aria-label={msg.messages_edit_label()}
           title={msg.messages_row_edit()}
           data-testid="messages-edit-start"
-          onclick={() => onstartedit?.()}><Pencil class="size-4" /></button
+          onclick={() => onstartedit?.()}><Pencil /></Button
         >
       {/if}
       {#if canDelete}
-        <button
-          type="button"
-          class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+        <Button variant="ghost" size="icon-xs" class="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           aria-label={msg.messages_row_delete_label()}
           title={m.authorId === me ? msg.messages_row_delete() : msg.messages_row_delete_moderation()}
           data-testid="messages-delete"
-          onclick={() => ondelete?.()}><Trash2 class="size-4" /></button
+          onclick={() => ondelete?.()}><Trash2 /></Button
         >
       {/if}
       {#if pickerOpen && fullPicker}
@@ -510,24 +504,20 @@
           data-testid="messages-picker"
         >
           {#each reactionEmoji as emoji (emoji)}
-            <button
-              type="button"
+            <Button variant="ghost" size="icon" class="type-section"
               role="menuitem"
-              class="grid size-8 place-items-center rounded-md text-lg hover:bg-foreground/[0.06]"
               aria-label={msg.messages_row_react({ emoji })}
               data-testid="messages-picker-emoji"
               data-emoji={emoji}
-              onclick={() => onreact(emoji)}>{emoji}</button
+              onclick={() => onreact(emoji)}>{emoji}</Button
             >
           {/each}
-          <button
-            type="button"
+          <Button variant="ghost" size="icon" class="text-muted-foreground"
             role="menuitem"
-            class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
             aria-label={msg.messages_composer_more_emoji()}
             title={msg.messages_composer_more_emoji()}
             data-testid="messages-picker-more"
-            onclick={() => (fullPicker = true)}><Plus class="size-4" /></button
+            onclick={() => (fullPicker = true)}><Plus /></Button
           >
         </div>
       {/if}
@@ -558,15 +548,12 @@
 </article>
 
 {#snippet item(label: string, testid: string, Icon: typeof Reply, action: (() => void) | undefined, danger = false)}
-  <button
-    type="button"
+  <Button
+    variant="ghost"
     role="menuitem"
-    class={[
-      'flex h-8 items-center gap-2 rounded-md px-2 text-left outline-none',
-      danger ? 'text-destructive hover:bg-destructive/10 focus:bg-destructive/10' : 'hover:bg-foreground/[0.06] focus:bg-foreground/[0.06]',
-    ]}
+    class={['justify-start', danger && 'text-destructive hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10']}
     data-testid={testid}
-    onclick={() => pick(action)}><Icon class={['size-4 shrink-0', danger ? '' : 'text-muted-foreground']} aria-hidden="true" />{label}</button
+    onclick={() => pick(action)}><Icon class={danger ? '' : 'text-muted-foreground'} aria-hidden="true" />{label}</Button
   >
 {/snippet}
 

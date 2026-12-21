@@ -34,6 +34,7 @@
 </script>
 
 <script lang="ts">
+  import { Button } from 'eigen-sdk/official/ui'
   import Pause from '@lucide/svelte/icons/pause'
   import Play from '@lucide/svelte/icons/play'
   import { onMount } from 'svelte'
@@ -156,20 +157,18 @@
     data-testid={testid}
     data-state={playerState}
   >
-    <button
-      type="button"
-      class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
+    <Button size="icon" class="shrink-0 rounded-full"
       aria-label={playing ? m.messages_voice_pause() : m.messages_voice_play()}
       title={playing ? m.messages_voice_pause_short() : m.messages_voice_play_short()}
       data-testid="{testid}-toggle"
       onclick={toggle}
     >
       {#if playing}
-        <Pause class="size-4" aria-hidden="true" />
+        <Pause aria-hidden="true" />
       {:else}
         <Play class="ml-0.5 size-4" aria-hidden="true" />
       {/if}
-    </button>
+    </Button>
     <input
       type="range"
       class="h-1 min-w-0 flex-1 cursor-pointer accent-primary"
@@ -183,16 +182,16 @@
       data-testid="{testid}-seek"
       oninput={seek}
     />
-    <span class="shrink-0 text-xs text-muted-foreground tabular-nums" data-testid="{testid}-time"
+    <span class="shrink-0 type-small text-muted-foreground tabular-nums" data-testid="{testid}-time"
       >{timeLabel}</span
     >
-    <button
-      type="button"
-      class="h-8 min-w-11 shrink-0 cursor-pointer rounded-full bg-foreground/[0.06] px-2 text-xs font-semibold text-foreground tabular-nums hover:bg-foreground/[0.12]"
+    <Button
+      variant="secondary"
+      class="min-w-11 shrink-0 rounded-full tabular-nums"
       aria-label={m.messages_voice_speed({ speed: speedLabel })}
       title={m.messages_voice_speed({ speed: speedLabel })}
       data-testid="{testid}-speed"
-      onclick={nextSpeed}>{speedLabel}</button
+      onclick={nextSpeed}>{speedLabel}</Button
     >
     <audio
       bind:this={audio}

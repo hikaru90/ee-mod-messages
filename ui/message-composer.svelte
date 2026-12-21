@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Kbd } from 'eigen-sdk/official/ui'
+  import { Button } from 'eigen-sdk/official/ui'
   import type { Snippet } from 'svelte'
   import Bold from '@lucide/svelte/icons/bold'
   import Code from '@lucide/svelte/icons/code'
@@ -301,13 +303,11 @@
   >
     <div class="flex items-center gap-0.5 border-b border-border/70 px-1.5 py-1" role="toolbar" aria-label={m.messages_composer_formatting()}>
       {#each tools as t (t.f)}
-        <button
-          type="button"
-          class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+        <Button variant="ghost" size="icon-xs" class="text-muted-foreground"
           aria-label={t.label}
           title={t.label}
           data-testid="composer-format-{t.f}"
-          onclick={() => format(t.f)}><t.icon class="size-4" /></button
+          onclick={() => format(t.f)}><t.icon /></Button
         >
       {/each}
     </div>
@@ -327,7 +327,7 @@
               role="option"
               aria-selected={i === activeIndex}
               class={[
-                'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm',
+                'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 type-body',
                 i === activeIndex ? 'bg-foreground/[0.06]' : 'hover:bg-foreground/[0.04]',
               ]}
               data-testid="composer-mention"
@@ -343,7 +343,7 @@
                   <span class="truncate font-medium">{s.name}</span>
                   {#if s.kind === 'coworker'}<AiMark />{/if}
                 </span>
-                <span class="block truncate text-xs text-muted-foreground">@{s.handle}</span>
+                <span class="block truncate type-small text-muted-foreground">@{s.handle}</span>
               </span>
             </li>
           {/each}
@@ -353,7 +353,7 @@
         bind:this={textarea}
         bind:value
         rows="1"
-        class="field-sizing-content block max-h-60 min-h-11 w-full resize-none bg-transparent px-3 py-2.5 text-[15px] leading-6 outline-none placeholder:text-muted-foreground"
+        class="field-sizing-content block max-h-60 min-h-11 w-full resize-none bg-transparent px-3 py-2.5 type-body outline-none placeholder:text-muted-foreground"
         {placeholder}
         role={mentionables ? 'combobox' : undefined}
         aria-label={label}
@@ -379,45 +379,37 @@
     <div class="relative flex items-center gap-0.5 px-1.5 pb-1.5">
       {#if !voiceActive}
       {#if onattach}
-        <button
-          type="button"
-          class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+        <Button variant="ghost" size="icon" class="text-muted-foreground"
           aria-label={m.messages_composer_attach()}
           title={m.messages_composer_attach_title()}
           data-testid={attachTestid}
-          onclick={onattach}><Paperclip class="size-4" /></button
+          onclick={onattach}><Paperclip /></Button
         >
       {/if}
       {#if driveFolders}
-        <button
-          type="button"
-          class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+        <Button variant="ghost" size="icon" class="text-muted-foreground"
           aria-label={m.messages_composer_link_folder()}
           title={m.messages_folder_picker_label()}
           aria-expanded={folderOpen}
           data-testid={driveFolderTestid}
-          onclick={toggleFolder}><Folder class="size-4" /></button
+          onclick={toggleFolder}><Folder /></Button
         >
       {/if}
       {#if onfilelink}
-        <button
-          type="button"
-          class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+        <Button variant="ghost" size="icon" class="text-muted-foreground"
           aria-label={m.messages_file_link_button()}
           title={m.messages_file_link_button()}
           aria-expanded={fileOpen}
           data-testid="composer-drive-file"
-          onclick={toggleFile}><FileSymlink class="size-4" /></button
+          onclick={toggleFile}><FileSymlink /></Button
         >
       {/if}
-      <button
-        type="button"
-        class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+      <Button variant="ghost" size="icon" class="text-muted-foreground"
         aria-label={m.messages_composer_insert_emoji()}
         title={m.messages_composer_emoji()}
         aria-expanded={emojiOpen}
         data-testid="composer-emoji"
-        onclick={toggleEmoji}><Smile class="size-4" /></button
+        onclick={toggleEmoji}><Smile /></Button
       >
       {#if folderOpen}
         <div class="absolute bottom-full left-1.5 z-20 mb-1">
@@ -444,28 +436,24 @@
           aria-label={m.messages_composer_insert_emoji()}
         >
           {#each emoji as e (e)}
-            <button
-              type="button"
+            <Button variant="ghost" size="icon" class="type-section"
               role="menuitem"
-              class="grid size-8 place-items-center rounded-md text-lg hover:bg-foreground/[0.06]"
               aria-label={m.messages_composer_insert_one({ emoji: e })}
-              onclick={() => addEmoji(e)}>{e}</button
+              onclick={() => addEmoji(e)}>{e}</Button
             >
           {/each}
-          <button
-            type="button"
+          <Button variant="ghost" size="icon" class="text-muted-foreground"
             role="menuitem"
-            class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
             aria-label={m.messages_composer_more_emoji()}
             title={m.messages_composer_more_emoji()}
             data-testid="composer-emoji-more"
-            onclick={() => (emojiFull = true)}><Plus class="size-4" /></button
+            onclick={() => (emojiFull = true)}><Plus /></Button
           >
         </div>
       {/if}
       {#if hint}
-        <span class="ml-2 hidden truncate text-xs text-muted-foreground sm:inline">
-          <kbd class="font-sans font-medium">Enter</kbd> {m.messages_composer_hint_send()} · <kbd class="font-sans font-medium">Shift+Enter</kbd> {m.messages_composer_hint_newline()}
+        <span class="ml-2 hidden truncate type-small text-muted-foreground sm:flex sm:items-center sm:gap-1">
+          <Kbd.Root>Enter</Kbd.Root> {m.messages_composer_hint_send()} · <Kbd.Root>Shift+Enter</Kbd.Root> {m.messages_composer_hint_newline()}
         </span>
       {/if}
       {/if}
@@ -476,16 +464,15 @@
         ontranscript={(text, recording) => void addTranscript(text, recording)}
       />
       {#if !voiceActive}
-      <button
+      <Button
         type="submit"
-        class={[
-          'ml-1 grid h-8 w-10 place-items-center rounded-md transition-colors',
-          canSend ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'text-muted-foreground',
-        ]}
+        variant={canSend ? 'default' : 'ghost'}
+        size="icon"
+        class={['ml-1', !canSend && 'text-muted-foreground']}
         disabled={!canSend}
         aria-label={m.messages_composer_send()}
         title={m.messages_composer_send()}
-        data-testid={sendTestid}><SendHorizontal class="size-4" /></button
+        data-testid={sendTestid}><SendHorizontal /></Button
       >
       {/if}
     </div>

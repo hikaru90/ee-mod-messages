@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button, Badge } from 'eigen-sdk/official/ui'
   import type { RowPerson } from './message-row.svelte'
   import type { ConversationView } from './view'
   import Hash from '@lucide/svelte/icons/hash'
@@ -48,11 +49,11 @@
 </script>
 
 <li class="relative">
-  <button
-    type="button"
+  <Button
+    variant={current ? 'default' : 'ghost'}
     class={[
-      'flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-[15px] outline-none focus-visible:ring-2 -ring',
-      current ? 'bg-primary text-primary-foreground' : 'text-foreground/75 hover:bg-foreground/[0.06]',
+      'w-full min-w-0 justify-start',
+      !current && 'text-foreground/75',
       c.unread > 0 && !current ? 'font-bold text-foreground' : '',
     ]}
     style={here.length > 0 ? `padding-right: ${8 + stackWidth(here.length, MAX) + 6}px;` : undefined}
@@ -63,9 +64,9 @@
     onclick={onopen}
   >
     {#if c.kind === 'channel'}
-      <span class="grid w-5 shrink-0 place-items-center">
+      <span class="flex w-5 shrink-0 items-center justify-center">
         {#if c.private}
-          <Lock class="size-3.5 opacity-70" aria-label={m.messages_private_channel()} />
+          <Lock class="size-3 opacity-70" aria-label={m.messages_private_channel()} />
         {:else}
           <Hash class="size-4 opacity-70" aria-hidden="true" />
         {/if}
@@ -74,7 +75,7 @@
       <UserAvatar
         name={dmWith[0].name}
         image={dmWith[0].image}
-        size="xs"
+        size="sm"
         testid="messages-dm-avatar"
         presence={presenceOf(dmWith[0].id)}
         {now}
@@ -83,7 +84,7 @@
     {:else}
       <span
         class={[
-          'grid size-5 shrink-0 place-items-center rounded-md text-xs font-semibold',
+          'flex size-5 shrink-0 items-center justify-center rounded-md type-small font-semibold',
           current ? 'bg-primary-foreground/20' : 'bg-foreground/10',
         ]}
         aria-hidden="true">{dmWith.length || 1}</span
@@ -92,16 +93,14 @@
     <span class="min-w-0 flex-1 truncate">{c.title}</span>
     {#if dmWith.length === 1 && dmWith[0].kind === 'coworker'}<AiMark testid="messages-dm-ai" />{/if}
     {#if c.unread > 0}
-      <span
-        class={[
-          'min-w-5 shrink-0 rounded-full px-1.5 text-center text-xs leading-5 font-bold tabular-nums',
-          current ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground',
-        ]}
+      <Badge
+        variant={current ? 'secondary' : 'default'}
+        class="shrink-0 tabular-nums"
         data-testid="messages-unread"
-        aria-label={m.messages_unread_count({ count: c.unread })}>{c.unread > 99 ? '99+' : c.unread}</span
+        aria-label={m.messages_unread_count({ count: c.unread })}>{c.unread > 99 ? '99+' : c.unread}</Badge
       >
     {/if}
-  </button>
+  </Button>
   {#if here.length > 0}
     <PresenceStack
       people={here}

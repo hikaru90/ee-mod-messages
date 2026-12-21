@@ -116,9 +116,9 @@
                 checked={channelPeople.includes(p.id)}
                 onchange={() => (channelPeople = toggle(channelPeople, p.id))}
               />
-              <UserAvatar name={personLabel(p)} image={p.image ?? null} size="xs" presence={presenceFor(p.id)} {now} />
+              <UserAvatar name={personLabel(p)} image={p.image ?? null} size="sm" presence={presenceFor(p.id)} {now} />
               <span class="min-w-0 truncate">{personLabel(p)}</span>
-              <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{p.email ?? ''}</span>
+              <span class="min-w-0 flex-1 truncate type-small text-muted-foreground">{p.email ?? ''}</span>
             </label>
           {/each}
         </div>

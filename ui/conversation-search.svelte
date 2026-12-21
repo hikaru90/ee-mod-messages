@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import { Button, Text, Item } from 'eigen-sdk/official/ui'
   import SearchIcon from '@lucide/svelte/icons/search'
   import Search from '@lucide/svelte/icons/search'
   import X from '@lucide/svelte/icons/x'
@@ -73,16 +74,16 @@
 </script>
 
 <div class="relative shrink-0">
-  <button
-    type="button"
-    class="flex size-8 items-center justify-center rounded-md border border-border hover:bg-foreground/[0.04]"
+  <Button
+    variant="outline"
+    size="icon"
     aria-label={m.messages_search_in({ label })}
     aria-expanded={open}
     data-testid="messages-search-toggle"
     onclick={toggle}
   >
-    <Search class="size-4" aria-hidden="true" />
-  </button>
+    <Search aria-hidden="true" />
+  </Button>
   {#if open}
     <div
       class="absolute top-full right-0 z-30 mt-1 w-80 rounded-lg border border-border bg-popover p-2 shadow-lg"
@@ -102,55 +103,61 @@
             maxlength="200"
             placeholder={m.messages_search_placeholder()}
             aria-label={m.messages_search_in({ label })}
-            class="surface-rim h-8 w-full min-w-0 rounded-md bg-card pr-3 pl-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            class="surface-rim h-8 w-full min-w-0 rounded-md bg-card pr-3 pl-9 type-body text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
             data-testid="messages-search-input"
           />
         </div>
-        <button
-          type="button"
-          class="flex size-8 items-center justify-center rounded-md hover:bg-foreground/[0.04]"
+        <Button
+          variant="ghost"
+          size="icon"
           aria-label={m.messages_search_close()}
-          onclick={() => (open = false)}><X class="size-4" aria-hidden="true" /></button
+          onclick={() => (open = false)}><X aria-hidden="true" /></Button
         >
       </form>
       {#if busy}
-        <p class="px-1 pt-2 text-xs text-muted-foreground" data-testid="messages-search-busy">{m.messages_search_busy()}</p>
+        <p class="px-1 pt-2 type-small text-muted-foreground" data-testid="messages-search-busy">{m.messages_search_busy()}</p>
       {:else if failure}
-        <p class="px-1 pt-2 text-xs text-destructive" role="alert" data-testid="messages-search-error">
+        <p class="px-1 pt-2 type-small text-destructive" role="alert" data-testid="messages-search-error">
           {failure}
         </p>
       {:else if result}
         {#if result.hits.length === 0}
-          <p class="px-1 pt-2 text-xs text-muted-foreground" data-testid="messages-search-empty">
+          <p class="px-1 pt-2 type-small text-muted-foreground" data-testid="messages-search-empty">
             {m.messages_search_empty()}
           </p>
         {:else}
           <ul class="mt-2 max-h-80 overflow-y-auto" data-testid="messages-search-hits">
             {#each result.hits as hit (hit.message.id)}
               <li>
-                <button
-                  type="button"
-                  class="w-full rounded-md px-2 py-1.5 text-left hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  data-testid="messages-search-hit"
-                  data-id={hit.message.id}
-                  data-match={hit.match}
-                  onclick={() => pick(hit)}
-                >
-                  <span class="flex items-baseline justify-between gap-2 text-xs">
-                    <span class="truncate font-semibold">{hit.message.authorName}</span>
-                    <span class="shrink-0 text-muted-foreground">{when(hit.message.createdAt)}</span>
-                  </span>
-                  <span class="line-clamp-2 text-sm">{hit.message.body}</span>
-                  {#if hit.match === 'semantic'}
-                    <span class="text-xs text-muted-foreground">{m.messages_search_similar()}</span>
-                  {/if}
-                </button>
+                <Item.Root size="xs">
+                  {#snippet child({ props })}
+                    <button
+                      type="button"
+                      {...props}
+                      data-testid="messages-search-hit"
+                      data-id={hit.message.id}
+                      data-match={hit.match}
+                      onclick={() => pick(hit)}
+                    >
+                      <Item.Content class="min-w-0 text-left">
+                        <span class="flex items-center justify-between gap-2 type-small">
+                          <span class="truncate font-semibold">{hit.message.authorName}</span>
+                          <span class="shrink-0 text-muted-foreground">{when(hit.message.createdAt)}</span>
+                        </span>
+                        <Item.Description class="line-clamp-2 text-foreground">{hit.message.body}</Item.Description>
+                        {#if hit.match === 'semantic'}
+                          <Text size="small" tone="muted">{m.messages_search_similar()}</Text>
+                        {/if}
+                      </Item.Content>
+                    </button>
+                  {/snippet}
+                </Item.Root>
               </li>
             {/each}
           </ul>
         {/if}
         {#if result.partial}
-          <p class="px-1 pt-2 text-xs text-muted-foreground" data-testid="messages-search-partial">
+          <p class="px-1 pt-2 type-small text-muted-foreground" data-testid="messages-search-partial">
             {m.messages_search_partial()}
           </p>
         {/if}

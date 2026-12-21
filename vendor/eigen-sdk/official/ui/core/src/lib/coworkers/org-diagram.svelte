@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from 'eigen-sdk/official/ui'
   import type { OrgNode, OrgPerson } from './org-tree'
   import type { SubmitFunction } from '@sveltejs/kit'
   import List from '@lucide/svelte/icons/list'
@@ -105,7 +106,6 @@
   <div class="flex flex-wrap items-center justify-between gap-2">
     <PillTabs
       role="group"
-      size="sm"
       label={m.org_view_toggle_label()}
       testId="org-view-toggle"
       current={view}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Item } from 'eigen-sdk/official/ui'
+  import { Button } from 'eigen-sdk/official/ui'
   import Lock from '@lucide/svelte/icons/lock'
   import { onMount } from 'svelte'
   import { ErrorNotice, type ShownError } from 'eigen-sdk/official/ui'
@@ -102,38 +104,40 @@
       <Lock class="size-4 shrink-0" aria-hidden="true" />
       <span class="min-w-0">
         <span class="block truncate font-medium text-foreground">{file.name}</span>
-        <span class="block text-xs" data-testid="file-link-no-access">{m.messages_file_link_cannot_open({ name: authorName })}</span>
+        <span class="block type-small" data-testid="file-link-no-access">{m.messages_file_link_cannot_open({ name: authorName })}</span>
       </span>
     </div>
   {:else}
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- href is the row's fileHref(): resolve() plus an optional ?from= query string -->
-    <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-foreground/[0.03]" {href} data-testid="file-link-open">
-      <FileKindIcon mime={file.mime} class="size-5 shrink-0 text-primary" />
-      <span class="min-w-0">
-        <span class="block truncate font-medium">{file.name}</span>
-        <span class="block text-xs text-muted-foreground">{m.messages_file_link_kind()}</span>
-      </span>
-    </a>
+    <Item.Root size="xs">
+      {#snippet child({ props })}
+        <a {href} {...props} data-testid="file-link-open">
+          <Item.Media><FileKindIcon mime={file.mime} class="size-5 shrink-0 text-primary" /></Item.Media>
+          <Item.Content class="min-w-0">
+            <Item.Title class="w-full"><span class="truncate">{file.name}</span></Item.Title>
+            <Item.Description>{m.messages_file_link_kind()}</Item.Description>
+          </Item.Content>
+        </a>
+      {/snippet}
+    </Item.Root>
   {/if}
   {#if others.length > 0}
-    <div class="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2 text-xs">
+    <div class="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2 type-small">
       <span class="text-muted-foreground" data-testid="file-link-others"
         >{m.messages_file_link_others_cannot({ names: others.map((p) => p.name).join(', ') })}</span
       >
-      <button
-        type="button"
-        class="rounded-md border border-border px-2 py-0.5 font-medium hover:bg-foreground/[0.04] disabled:opacity-60"
+      <Button variant="outline" size="xs" class="disabled:opacity-60"
         disabled={sharing}
         data-testid="file-link-share"
-        onclick={shareWithThem}>{sharing ? m.messages_file_link_sharing() : m.messages_file_link_share_them()}</button
+        onclick={shareWithThem}>{sharing ? m.messages_file_link_sharing() : m.messages_file_link_share_them()}</Button
       >
     </div>
   {:else if shared}
-    <p class="border-t border-border px-3 py-2 text-xs text-muted-foreground" role="status" data-testid="file-link-shared">
+    <p class="border-t border-border px-3 py-2 type-small text-muted-foreground" role="status" data-testid="file-link-shared">
       {m.messages_file_link_shared()}
     </p>
   {/if}
   {#if error}
-    <ErrorNotice class="px-3 pb-2 text-xs" error={error.error} agent={error.agent} attempted="Checking who may open a shared file" />
+    <ErrorNotice class="px-3 pb-2 type-small" error={error.error} agent={error.agent} attempted="Checking who may open a shared file" />
   {/if}
 </div>
