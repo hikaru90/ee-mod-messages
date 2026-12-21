@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Badge } from 'eigen-sdk/official/ui'
   import { Badge } from '../ui/badge'
   /** The one status pill: a dot plus a short label (Active / Not active / Connected …). "On" is the green success token. */
   let { label, on }: { label: string; on: boolean } = $props()

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Badge, Heading, Text } from 'eigen-sdk/official/ui'
   import { Heading, Text } from '../ui/typography'
   import { Badge } from '../ui/badge'
   /* eslint-disable svelte/no-navigation-without-resolve -- home is resolve('/') or the external website origin */

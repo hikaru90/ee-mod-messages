@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Heading, Text } from 'eigen-sdk/official/ui'
   import type { Snippet } from 'svelte'
   import { Heading, Text } from '../ui/typography'
 

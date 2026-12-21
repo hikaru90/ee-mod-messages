@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Heading } from 'eigen-sdk/official/ui'
   import type { Snippet } from 'svelte'
   import InfoPopover from '../ui/info-popover.svelte'
   import { m } from '../../paraglide/messages.js'
