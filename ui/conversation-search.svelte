@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import SearchIcon from '@lucide/svelte/icons/search'
   import Search from '@lucide/svelte/icons/search'
   import X from '@lucide/svelte/icons/x'
   import { m } from './m'
@@ -92,16 +93,19 @@
       {onkeydown}
     >
       <form class="flex items-center gap-1" onsubmit={submit}>
-        <input
-          bind:this={inputEl}
-          bind:value={query}
-          type="search"
-          maxlength="200"
-          placeholder={m.messages_search_placeholder()}
-          aria-label={m.messages_search_in({ label })}
-          class="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          data-testid="messages-search-input"
-        />
+        <div class="relative min-w-0 flex-1">
+          <SearchIcon class="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+          <input
+            bind:this={inputEl}
+            bind:value={query}
+            type="search"
+            maxlength="200"
+            placeholder={m.messages_search_placeholder()}
+            aria-label={m.messages_search_in({ label })}
+            class="surface-rim h-8 w-full min-w-0 rounded-md bg-card pr-3 pl-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            data-testid="messages-search-input"
+          />
+        </div>
         <button
           type="button"
           class="flex size-8 items-center justify-center rounded-md hover:bg-foreground/[0.04]"
