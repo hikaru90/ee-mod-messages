@@ -1354,7 +1354,7 @@
                 data-testid="messages-title-profile">{msg.coworkers_profile()}</a
               >
             {/if}
-          </h2>
+          </Heading>
           {#if selected.topic}
             <p class="truncate text-xs text-muted-foreground" data-testid="messages-topic">
               {selected.topic}
