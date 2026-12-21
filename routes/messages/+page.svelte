@@ -1497,7 +1497,7 @@
           </div>
         {:else if messages.length > 0}
           <div class="px-5 pt-8 pb-2">
-            <Heading level={2} as="p">
+            <Heading level={2} as="div">
               {selected.kind === 'channel' ? `#${selected.title}` : selected.title}
             </Heading>
             <p class="type-body text-muted-foreground">
@@ -1510,7 +1510,7 @@
         {#if messages.length === 0}
           <div class="flex h-full items-center justify-center p-8 text-center" data-testid="messages-empty">
             <div>
-              <Heading level={3} as="p" class="justify-center">{msg.messages_page_empty()}</Heading>
+              <Heading level={3} as="div" class="justify-center">{msg.messages_page_empty()}</Heading>
               <p class="mt-1 type-body text-muted-foreground">
                 {msg.messages_page_empty_line()}
               </p>
@@ -1632,7 +1632,7 @@
     {:else}
       <div class="flex flex-1 items-center justify-center p-8 text-center">
         <div>
-          <Heading level={3} as="p" class="justify-center">{msg.messages_page_pick()}</Heading>
+          <Heading level={3} as="div" class="justify-center">{msg.messages_page_pick()}</Heading>
           <p class="mt-1 type-body text-muted-foreground">
             {msg.messages_page_pick_line()}
           </p>

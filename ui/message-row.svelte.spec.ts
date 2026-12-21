@@ -168,7 +168,8 @@ describe('message-row.svelte', () => {
   })
 
   it('shows the author’s picture when there is one', async () => {
-    render(MessageRow, props({ message: { ...base, authorImage: '/api/people/avatar/' + 'a'.repeat(64) } }))
+    // A picture that really loads: the kit's avatar reports one only once it has.
+    render(MessageRow, props({ message: { ...base, authorImage: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=' } }))
     await expect.element(page.getByTestId('messages-avatar')).toHaveAttribute('data-has-image', 'true')
   })
 
