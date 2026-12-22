@@ -90,7 +90,8 @@
         aria-hidden="true">{dmWith.length || 1}</span
       >
     {/if}
-    <span class="min-w-0 flex-1 truncate">{c.title}</span>
+    <!-- text-start: a <button> centres its text, so the stretched label put short names mid-row (owner 2026-12-22). -->
+    <span class="min-w-0 flex-1 truncate text-start">{c.title}</span>
     {#if dmWith.length === 1 && dmWith[0].kind === 'coworker'}<AiMark testid="messages-dm-ai" />{/if}
     {#if c.unread > 0}
       <Badge

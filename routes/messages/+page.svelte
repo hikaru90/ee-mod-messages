@@ -1152,7 +1152,7 @@
 {/snippet}
 
 <div
-  class="flex h-full min-h-0 w-full flex-1 overflow-hidden bg-background"
+  class="flex h-full min-h-0 w-full flex-1 overflow-clip bg-background"
   data-testid="messages-panel"
 >
   <!-- ── Sidebar: channels and direct messages (on phones: the whole page until one is open) ── -->
