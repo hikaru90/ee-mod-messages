@@ -22,7 +22,8 @@
    * beside the button, not in it (no button in a button) — at most two
    * avatars on this narrow row, and the button keeps room for them so the
    * unread count stays visible. Without the presence feed (`company` null)
-   * the row is exactly as it was.
+   * the row is exactly as it was. Every mark sits in the same 24px slot (the small avatar's size), as do the list's
+   * other rows on the page: one icon line, one text line (owner 2026-12-22).
    */
   let {
     conversation: c,
@@ -52,7 +53,7 @@
   <Button
     variant={current ? 'default' : 'ghost'}
     class={[
-      'w-full min-w-0 justify-start',
+      'w-full min-w-0 justify-start gap-2.5',
       !current && 'text-foreground/75',
       c.unread > 0 && !current ? 'font-bold text-foreground' : '',
     ]}
@@ -64,9 +65,9 @@
     onclick={onopen}
   >
     {#if c.kind === 'channel'}
-      <span class="flex w-5 shrink-0 items-center justify-center">
+      <span class="flex size-6 shrink-0 items-center justify-center">
         {#if c.private}
-          <Lock class="size-3 opacity-70" aria-label={m.messages_private_channel()} />
+          <Lock class="size-4 opacity-70" aria-label={m.messages_private_channel()} />
         {:else}
           <Hash class="size-4 opacity-70" aria-hidden="true" />
         {/if}
@@ -84,7 +85,7 @@
     {:else}
       <span
         class={[
-          'flex size-5 shrink-0 items-center justify-center rounded-md type-small font-semibold',
+          'flex size-6 shrink-0 items-center justify-center rounded-md type-small font-semibold',
           current ? 'bg-primary-foreground/20' : 'bg-foreground/10',
         ]}
         aria-hidden="true">{dmWith.length || 1}</span

@@ -1131,15 +1131,17 @@
   addTestid: string,
   onadd: () => void,
 )}
-  <div class="group/section flex h-8 items-center gap-1 px-1">
+  <!-- The same 24px icon slot and gap as the rows below: carets, #, plus, avatars and the question mark on one line. -->
+  <div class="group/section flex items-center gap-1 pr-1">
     <Button
       variant="ghost"
-      size="xs"
-      class="min-w-0 flex-1 justify-start text-foreground/70"
+      class="min-w-0 flex-1 justify-start gap-2.5 text-foreground/70 aria-expanded:bg-transparent"
       aria-expanded={open}
       onclick={ontoggle}
     >
-      <ChevronDown class={['transition-transform', open ? '' : '-rotate-90']} aria-hidden="true" />
+      <span class="flex size-6 shrink-0 items-center justify-center">
+        <ChevronDown class={['transition-transform', open ? '' : '-rotate-90']} aria-hidden="true" />
+      </span>
       <span class="truncate">{label}</span>
     </Button>
     <Button variant="ghost" size="icon-xs" class="shrink-0 text-foreground/60 hover:bg-foreground/[0.08]"
@@ -1204,7 +1206,7 @@
 
     <NotificationsBanner />
 
-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-none px-4 py-3">
+    <div class="min-h-0 flex-1 overflow-y-auto overscroll-none px-2 py-3">
       {@render sectionHeader(
         msg.messages_page_channels(),
         channelsOpen,
@@ -1219,13 +1221,11 @@
           <li>
             <Button
               variant="ghost"
-              class="w-full justify-start text-foreground/60"
+              class="w-full justify-start gap-2.5 text-foreground/60"
               data-testid="messages-add-channel-row"
               onclick={openNewChannel}
             >
-              <span class="flex size-5 items-center justify-center rounded-md bg-foreground/[0.08]"
-                ><Plus class="size-3" aria-hidden="true" /></span
-              >
+              <span class="flex size-6 shrink-0 items-center justify-center"><Plus aria-hidden="true" /></span>
               {msg.messages_page_add_channel()}
             </Button>
           </li>
@@ -1246,7 +1246,7 @@
         <ul class="mt-0.5 flex flex-col gap-px" data-testid="messages-dms">
           {#each dms as c (c.id)}{@render conversationRow(c)}{/each}
           {#if dms.length === 0}
-            <li class="px-2 py-1 text-xs text-muted-foreground">{msg.messages_page_no_dms()}</li>
+            <li class="py-1 pr-2 pl-12 text-xs text-muted-foreground">{msg.messages_page_no_dms()}</li>
           {/if}
         </ul>
       {/if}
@@ -1255,10 +1255,10 @@
       <Button
         href={resolve('/m/memory/questions')}
         variant="ghost"
-        class="mt-4 w-full justify-start text-foreground/70"
+        class="mt-4 w-full justify-start gap-2.5 text-foreground/70"
         data-testid="messages-questions-link"
       >
-        <MessageCircleQuestion aria-hidden="true" />
+        <span class="flex size-6 shrink-0 items-center justify-center"><MessageCircleQuestion aria-hidden="true" /></span>
         {msg.messages_questions_to_members()}
       </Button>
     </div>
