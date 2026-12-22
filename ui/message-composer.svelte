@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Kbd } from 'eigen-sdk/official/ui'
+  import { Textarea, Kbd } from 'eigen-sdk/official/ui'
   import { Button } from 'eigen-sdk/official/ui'
   import type { Snippet } from 'svelte'
   import Bold from '@lucide/svelte/icons/bold'
@@ -349,11 +349,13 @@
           {/each}
         </ul>
       {/if}
-      <textarea
-        bind:this={textarea}
+      <!-- The box around it is the field's surface: no border, ring or fill of its own; dictation sits in the bottom row. -->
+      <Textarea
+        bind:ref={textarea}
         bind:value
-        rows="1"
-        class="field-sizing-content block max-h-60 min-h-11 w-full resize-none bg-transparent px-3 py-2.5 type-body outline-none placeholder:text-muted-foreground"
+        rows={1}
+        dictation={false}
+        class="block max-h-60 min-h-11 resize-none border-0 py-2.5 focus-visible:ring-0 dark:bg-transparent"
         {placeholder}
         role={mentionables ? 'combobox' : undefined}
         aria-label={label}
@@ -374,7 +376,7 @@
         onclick={syncMention}
         onblur={closeMentions}
         {onpaste}
-      ></textarea>
+      />
     </div>
     <div class="relative flex items-center gap-0.5 px-1.5 pb-1.5">
       {#if !voiceActive}

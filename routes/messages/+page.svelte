@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Heading } from 'eigen-sdk/official/ui'
+  import { Input, Heading } from 'eigen-sdk/official/ui'
   import type { DriveFileOption } from '../../ui/composer'
   import type { Mentionable } from '../../ui/mention'
   import type { load } from './+page.server'
@@ -1318,11 +1318,12 @@
             {#if renaming && renaming.id === selected.id}
               <form class="flex min-w-0 items-center gap-1" onsubmit={saveRename} data-testid="messages-rename-form">
                 <!-- svelte-ignore a11y_autofocus -->
-                <input
-                  class="h-7 min-w-0 rounded-md border border-border bg-background px-2 type-body font-normal"
+                <Input
+                  class="font-normal"
+                  dictation={false}
                   aria-label={msg.messages_page_rename_label()}
                   placeholder={msg.messages_page_rename()}
-                  maxlength="80"
+                  maxlength={80}
                   autofocus
                   bind:value={renaming.name}
                   onkeydown={(e) => {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { isSendKey, Button, appendVoiceTranscript, VoiceDictation } from 'eigen-sdk/official/ui'
+  import { Textarea, isSendKey, Button, appendVoiceTranscript, VoiceDictation } from 'eigen-sdk/official/ui'
   import { m } from './m'
 
   /** Editing one message in place: Enter saves, Esc cancels. Seeded once from the message body. */
@@ -30,17 +30,17 @@
 </script>
 
 <div class="mt-1 flex flex-col gap-1.5" data-testid="messages-edit">
-  <!-- svelte-ignore a11y_autofocus -->
-  <textarea
-    bind:this={input}
+  <Textarea
+    bind:ref={input}
     bind:value={draft}
-    rows="2"
+    rows={2}
+    dictation={false}
     autofocus
-    class="field-sizing-content max-h-60 min-h-16 w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 -ring"
+    class="max-h-60 resize-none"
     aria-label={m.messages_edit_label()}
     data-testid="messages-edit-input"
     onkeydown={onKey}
-  ></textarea>
+  />
   <div class="flex items-center gap-2">
     {#if !voiceActive}
       <Button variant="outline" onclick={oncancel}>{m.messages_cancel()}</Button>

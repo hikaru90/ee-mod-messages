@@ -7,8 +7,7 @@
 </script>
 
 <script lang="ts">
-  import { Button, Text, Item } from 'eigen-sdk/official/ui'
-  import SearchIcon from '@lucide/svelte/icons/search'
+  import { SearchField, Button, Text, Item } from 'eigen-sdk/official/ui'
   import Search from '@lucide/svelte/icons/search'
   import X from '@lucide/svelte/icons/x'
   import { m } from './m'
@@ -94,19 +93,15 @@
       {onkeydown}
     >
       <form class="flex items-center gap-1" onsubmit={submit}>
-        <div class="relative min-w-0 flex-1">
-          <SearchIcon class="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-          <input
-            bind:this={inputEl}
-            bind:value={query}
-            type="search"
-            maxlength="200"
-            placeholder={m.messages_search_placeholder()}
-            aria-label={m.messages_search_in({ label })}
-            class="surface-rim h-8 w-full min-w-0 rounded-md bg-card pr-3 pl-9 type-body text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            data-testid="messages-search-input"
-          />
-        </div>
+        <SearchField
+          containerClass="flex-1"
+          bind:ref={inputEl}
+          bind:value={query}
+          maxlength={200}
+          placeholder={m.messages_search_placeholder()}
+          aria-label={m.messages_search_in({ label })}
+          data-testid="messages-search-input"
+        />
         <Button
           variant="ghost"
           size="icon"

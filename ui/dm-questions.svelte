@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-  import { Button } from 'eigen-sdk/official/ui'
+  import { Input, Button } from 'eigen-sdk/official/ui'
   import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark'
   import X from '@lucide/svelte/icons/x'
   import { onMount } from 'svelte'
@@ -168,12 +168,13 @@
                 onsubmit={(e) => submitAnswer(e, q.id)}
                 data-testid="messages-dm-questions-answer"
               >
-                <input
-                  class="h-8 w-full min-w-0 rounded-md border border-border bg-background px-2 text-sm"
+                <Input
+                  containerClass="flex-1"
                   aria-label={msg.messages_dm_questions_answer_label({ question: q.text })}
                   placeholder={msg.messages_dm_questions_answer_placeholder()}
-                  maxlength="4000"
+                  maxlength={4000}
                   bind:value={drafts[q.id]}
+                  data-testid="messages-dm-questions-answer-input"
                 />
                 <Button variant="outline" class="shrink-0"
                   type="submit"
@@ -193,12 +194,13 @@
 
     <form class="flex gap-1 border-t border-border pt-3" onsubmit={submit} data-testid="messages-dm-questions-ask">
       <DictationField field={inputEl} kind="input" testid="messages-dm-questions-voice" class="flex-1">
-        <input
-          bind:this={inputEl}
-          class="h-8 w-full min-w-0 rounded-md border border-border bg-background pr-9 pl-2 type-body"
+        <Input
+          bind:ref={inputEl}
+          dictation={false}
+          class="pr-9"
           aria-label={msg.messages_dm_questions_ask_label({ name: person.name })}
           placeholder={msg.messages_dm_questions_ask_placeholder({ name: person.name })}
-          maxlength="500"
+          maxlength={500}
           bind:value={text}
           data-testid="messages-dm-questions-input"
         />

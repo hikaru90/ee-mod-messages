@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Button, Dialog, Input, Label, UserAvatar, type PresenceView } from 'eigen-sdk/official/ui'
+  import { Checkbox, RadioGroup, Button, Dialog, Input, Label, UserAvatar, type PresenceView } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { NEW_CONVERSATION_DIALOG_CLASS, NEW_CONVERSATION_DIALOG_STYLE, NEW_CONVERSATION_FORM_STYLE, personLabel, toggle, type PickPerson } from './new-conversation'
 
@@ -62,30 +62,33 @@
       </div>
       <fieldset class="flex flex-col gap-2">
         <legend class="mb-1 text-sm font-medium">{m.messages_channel_who()}</legend>
-        <label class="flex items-start gap-2 text-sm">
-          <input
-            type="radio"
-            name="visibility"
-            checked={!channelPrivate}
-            onchange={() => (channelPrivate = false)}
-            data-testid="channel-public"
-          />
-          <span
-            ><span class="font-medium">{m.messages_channel_everyone()}</span> {m.messages_channel_everyone_line()}</span
-          >
-        </label>
-        <label class="flex items-start gap-2 text-sm">
-          <input
-            type="radio"
-            name="visibility"
-            checked={channelPrivate}
-            onchange={() => (channelPrivate = true)}
-            data-testid="channel-private"
-          />
-          <span
-            ><span class="font-medium">{m.messages_channel_private()}</span> {m.messages_channel_private_line()}</span
-          >
-        </label>
+        <RadioGroup.Root
+          name="visibility"
+          value={channelPrivate ? 'private' : 'public'}
+          onValueChange={(v) => (channelPrivate = v === 'private')}
+          aria-label={m.messages_channel_who()}
+        >
+          <label class="flex items-start gap-2 text-sm">
+            <RadioGroup.Item
+              value="public"
+              class="mt-0.5"
+              data-testid="channel-public"
+            />
+            <span
+              ><span class="font-medium">{m.messages_channel_everyone()}</span> {m.messages_channel_everyone_line()}</span
+            >
+          </label>
+          <label class="flex items-start gap-2 text-sm">
+            <RadioGroup.Item
+              value="private"
+              class="mt-0.5"
+              data-testid="channel-private"
+            />
+            <span
+              ><span class="font-medium">{m.messages_channel_private()}</span> {m.messages_channel_private_line()}</span
+            >
+          </label>
+        </RadioGroup.Root>
       </fieldset>
       {#if channelPrivate}
         <div
@@ -96,10 +99,9 @@
             <p class="text-xs font-medium text-muted-foreground">{m.messages_channel_groups()}</p>
             {#each groups as g (g.id)}
               <label class="flex min-w-0 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={channelGroups.includes(g.id)}
-                  onchange={() => (channelGroups = toggle(channelGroups, g.id))}
+                  onCheckedChange={() => (channelGroups = toggle(channelGroups, g.id))}
                 />
                 <span class="min-w-0 truncate">{g.name}</span>
               </label>
@@ -111,10 +113,9 @@
             </p>{/if}
           {#each people as p (p.id)}
             <label class="flex min-w-0 items-center gap-2 text-sm" data-testid="channel-invite-person">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={channelPeople.includes(p.id)}
-                onchange={() => (channelPeople = toggle(channelPeople, p.id))}
+                onCheckedChange={() => (channelPeople = toggle(channelPeople, p.id))}
               />
               <UserAvatar name={personLabel(p)} image={p.image ?? null} size="sm" presence={presenceFor(p.id)} {now} />
               <span class="min-w-0 truncate">{personLabel(p)}</span>

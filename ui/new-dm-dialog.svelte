@@ -8,6 +8,7 @@
     AiMark,
     presenceLabel,
     type PresenceView,
+    Checkbox,
   } from 'eigen-sdk/official/ui'
   import { m as msg } from './m'
   import { NEW_CONVERSATION_DIALOG_CLASS, NEW_CONVERSATION_DIALOG_STYLE, NEW_CONVERSATION_FORM_STYLE, personLabel, toggle, type PickPerson } from './new-conversation'
@@ -63,10 +64,9 @@
           <label
             class="flex min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1 text-sm hover:bg-foreground/[0.04]"
           >
-            <input
-              type="checkbox"
+            <Checkbox
               checked={dmPeople.includes(p.id)}
-              onchange={() => (dmPeople = toggle(dmPeople, p.id))}
+              onCheckedChange={() => (dmPeople = toggle(dmPeople, p.id))}
               data-testid="dm-person"
               data-email={p.email}
             />

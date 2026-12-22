@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Item } from 'eigen-sdk/official/ui'
-  import SearchIcon from '@lucide/svelte/icons/search'
+  import { SearchField, Item } from 'eigen-sdk/official/ui'
   import type { DriveFolderOption } from './composer'
   import Folder from '@lucide/svelte/icons/folder'
   import { onDestroy, onMount } from 'svelte'
@@ -137,23 +136,17 @@
   onkeydown={onKey}
 >
   <div class="border-b border-border p-2">
-    <div class="relative w-full">
-      <SearchIcon class="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-      <input
-        bind:this={searchEl}
-        bind:value={query}
-        type="search"
-        role="searchbox"
-        class="surface-rim h-8 w-full min-w-0 rounded-md bg-card pr-3 pl-9 type-body text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        placeholder={m.messages_folder_picker_search()}
-        aria-label={m.messages_folder_picker_search()}
-        aria-controls={listId}
-        autocomplete="off"
-        spellcheck="false"
-        data-testid="drive-folder-picker-search"
-        oninput={onSearchInput}
-      />
-    </div>
+    <SearchField
+      bind:ref={searchEl}
+      bind:value={query}
+      placeholder={m.messages_folder_picker_search()}
+      aria-label={m.messages_folder_picker_search()}
+      aria-controls={listId}
+      autocomplete="off"
+      spellcheck="false"
+      data-testid="drive-folder-picker-search"
+      oninput={onSearchInput}
+    />
   </div>
 
   {#if error}

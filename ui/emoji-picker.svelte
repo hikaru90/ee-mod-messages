@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { Button, Heading } from 'eigen-sdk/official/ui'
-  import SearchIcon from '@lucide/svelte/icons/search'
+  import { SearchField, Button, Heading } from 'eigen-sdk/official/ui'
   import Clock from '@lucide/svelte/icons/clock'
   import { onMount, tick } from 'svelte'
   import { ErrorNotice } from 'eigen-sdk/official/ui'
@@ -176,22 +175,17 @@
   onkeydown={onKey}
 >
   <div class="p-2 pb-1">
-    <div class="relative w-full">
-      <SearchIcon class="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-      <input
-        bind:this={searchEl}
-        bind:value={query}
-        type="search"
-        class="surface-rim h-8 w-full min-w-0 rounded-md bg-card pr-3 pl-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        placeholder={m.messages_emoji_search()}
-        aria-label={m.messages_emoji_search()}
-        autocomplete="off"
-        spellcheck="false"
-        data-testid="emoji-picker-search"
-        oninput={onSearchInput}
-        onkeydown={onSearchKey}
-      />
-    </div>
+    <SearchField
+      bind:ref={searchEl}
+      bind:value={query}
+      placeholder={m.messages_emoji_search()}
+      aria-label={m.messages_emoji_search()}
+      autocomplete="off"
+      spellcheck="false"
+      data-testid="emoji-picker-search"
+      oninput={onSearchInput}
+      onkeydown={onSearchKey}
+    />
   </div>
 
   {#if loadError}
