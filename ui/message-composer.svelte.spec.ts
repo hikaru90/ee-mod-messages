@@ -27,6 +27,23 @@ describe('message-composer.svelte', () => {
     expect(onsend).toHaveBeenCalledOnce()
   })
 
+  it('is one card like the AI chat’s: text on top, one row of controls under it, no key hint (wish 2d533875)', async () => {
+    render(MessageComposer, props({ onattach: vi.fn() }))
+    const text = page.getByTestId('composer').element().getBoundingClientRect()
+    for (const name of ['Add files or links', 'Insert emoji', 'Formatting']) {
+      expect(page.getByRole('button', { name }).element().getBoundingClientRect().top).toBeGreaterThanOrEqual(text.bottom)
+    }
+    expect(page.getByText('Shift+Enter').elements()).toHaveLength(0)
+  })
+
+  it('attaching is an entry of the plus menu', async () => {
+    const onattach = vi.fn()
+    render(MessageComposer, props({ onattach }))
+    await page.getByRole('button', { name: 'Add files or links' }).click()
+    await page.getByRole('menuitem', { name: 'Attach files' }).click()
+    expect(onattach).toHaveBeenCalledOnce()
+  })
+
   it('reports every change the person makes — typing, an emoji, a format — so the draft can be kept', async () => {
     const ondraft = vi.fn()
     render(MessageComposer, props({ ondraft }))
@@ -37,8 +54,10 @@ describe('message-composer.svelte', () => {
     await page.getByTestId('composer-emoji').click()
     await page.getByRole('menuitem', { name: 'Insert 🎉' }).click()
     expect(ondraft).toHaveBeenLastCalledWith('hi🎉')
+    await page.getByRole('button', { name: 'Formatting' }).click()
     await page.getByTestId('composer-format-bold').click()
-    expect(ondraft).toHaveBeenLastCalledWith('hi🎉****')
+    await expect.poll(() => ondraft.mock.lastCall?.[0]).toBe('hi🎉****')
+    await expect.element(input).toHaveFocus()
   })
 
   it('"More emoji" opens the full picker; the picked emoji goes in at the cursor', async () => {
@@ -64,21 +83,22 @@ describe('message-composer.svelte', () => {
     await expect.element(page.getByTestId('composer')).toHaveValue('halb fertig\nzweite Zeile')
   })
 
-  it('shares a Drive file as a link (80e2808a): the picker hands the file to the page; no button without onfilelink', async () => {
+  it('shares a Drive file as a link (80e2808a): the picker hands the file to the page; no entry without onfilelink', async () => {
     const onfilelink = vi.fn()
     const files = [{ id: 'f1', name: 'Plan.pdf', mime: 'application/pdf', pathLabel: 'My Drive', href: '/drive/file/f1' }]
     const r = render(MessageComposer, props({ onfilelink, loadDriveFiles: async () => files }))
-    await page.getByRole('button', { name: 'Share a Drive file as a link' }).click()
+    await page.getByRole('button', { name: 'Add files or links' }).click()
+    await page.getByRole('menuitem', { name: 'Share a Drive file as a link' }).click()
     const picker = page.getByRole('dialog', { name: 'Share a Drive file' })
     await picker.getByRole('option', { name: /Plan\.pdf/ }).click()
     expect(onfilelink).toHaveBeenCalledWith(files[0])
     expect(page.getByRole('dialog', { name: 'Share a Drive file' }).elements()).toHaveLength(0)
     r.unmount()
     render(MessageComposer, props())
-    expect(page.getByRole('button', { name: 'Share a Drive file as a link' }).elements()).toHaveLength(0)
+    expect(page.getByRole('button', { name: 'Add files or links' }).elements()).toHaveLength(0)
   })
 
-  it('inserts a Drive folder Markdown link at the caret when driveFolders is enabled, and omits the button otherwise', async () => {
+  it('inserts a Drive folder Markdown link at the caret when driveFolders is enabled, and omits the entry otherwise', async () => {
     const ondraft = vi.fn()
     const folders = [
       { id: 'f1', name: 'Q4 Docs', pathLabel: 'My drive', href: '/drive/folder/f1' },
@@ -95,6 +115,7 @@ describe('message-composer.svelte', () => {
     const input = page.getByTestId('composer')
     await input.click()
     await userEvent.keyboard('Check ')
+    await page.getByRole('button', { name: 'Add files or links' }).click()
     await page.getByTestId('composer-drive-folder').click()
     const picker = page.getByRole('dialog', { name: 'Link a Drive folder' })
     await expect.element(picker).toBeVisible()
@@ -104,6 +125,7 @@ describe('message-composer.svelte', () => {
     expect(page.getByRole('dialog', { name: 'Link a Drive folder' }).elements()).toHaveLength(0)
     await expect.element(input).toHaveFocus()
 
+    await page.getByRole('button', { name: 'Add files or links' }).click()
     await page.getByTestId('composer-drive-folder').click()
     await expect.element(page.getByRole('dialog', { name: 'Link a Drive folder' })).toBeVisible()
     await userEvent.keyboard('{Escape}')
@@ -112,7 +134,7 @@ describe('message-composer.svelte', () => {
 
     r.unmount()
     render(MessageComposer, props())
-    expect(page.getByTestId('composer-drive-folder').elements()).toHaveLength(0)
+    expect(page.getByRole('button', { name: 'Add files or links' }).elements()).toHaveLength(0)
   })
 })
 

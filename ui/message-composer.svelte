@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { Textarea, Kbd } from 'eigen-sdk/official/ui'
+  import { Textarea, DropdownMenu } from 'eigen-sdk/official/ui'
   import { Button } from 'eigen-sdk/official/ui'
   import type { Snippet } from 'svelte'
+  import ALargeSmall from '@lucide/svelte/icons/a-large-small'
+  import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import Bold from '@lucide/svelte/icons/bold'
   import Code from '@lucide/svelte/icons/code'
   import FileSymlink from '@lucide/svelte/icons/file-symlink'
@@ -10,7 +12,6 @@
   import Link from '@lucide/svelte/icons/link'
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import Plus from '@lucide/svelte/icons/plus'
-  import SendHorizontal from '@lucide/svelte/icons/send-horizontal'
   import Smile from '@lucide/svelte/icons/smile'
   import Strikethrough from '@lucide/svelte/icons/strikethrough'
   import { tick } from 'svelte'
@@ -30,12 +31,13 @@
   import { insertMention, matchMentions, mentionAt, type Mentionable } from './mention'
 
   /**
-   * The message box, Slack-style: a bordered box with a formatting row
-   * (bold, italic, strikethrough, code, link — they insert Markdown), the
-   * text, and a bottom row with attach, emoji, dictation and send. Enter sends,
-   * Shift+Enter is a new line. Dictation appends its transcript to the text
-   * and hands the recording to `onrecording` (the box sending it keeps it for
-   * playback); while a voice message exists the bar takes the bottom row.
+   * The message box, the same card as the AI chat's (owner 2026-12-23): files and a
+   * quoted message on top, the text over the full width, one row of round controls
+   * under it. Plus attaches files and links from Drive, then emoji, then formatting
+   * (bold, italic, strikethrough, code, link: they insert Markdown); microphone and
+   * send on the right. Enter sends, Shift+Enter is a new line. Dictation appends its
+   * transcript to the text and hands the recording to `onrecording` (the box sending
+   * it keeps it for playback); while a voice message exists the bar takes the row.
    * Given `mentionables`, typing @ and letters lists the matching members
    * (./mention.ts): ↑/↓ move, Enter/Tab insert their handle, Esc closes — the
    * box is then a combobox over that listbox.
@@ -50,7 +52,6 @@
     inputTestid,
     sendTestid,
     formTestid,
-    hint = true,
     dragging = false,
     onsend,
     ondraft,
@@ -79,19 +80,18 @@
     inputTestid: string
     sendTestid: string
     formTestid?: string
-    hint?: boolean
     dragging?: boolean
     onsend: () => void
     /** The text after every change the person makes (typing, formatting, emoji, dictation): the page keeps it as the draft. */
     ondraft?: (value: string) => void
-    /** Shows the attach button. */
+    /** Shows "Attach files" in the plus menu. */
     onattach?: () => void
     attachTestid?: string
-    /** Shows the Drive folder link picker button. */
+    /** Shows "Link Drive folder" in the plus menu. */
     driveFolders?: boolean
     driveFolderTestid?: string
     loadDriveFolders?: (query: string, signal?: AbortSignal) => Promise<DriveFolderOption[]>
-    /** Shows "Share a Drive file as a link" (80e2808a): the picked file goes to the page, which sends it with the message. */
+    /** Shows "Share a Drive file as a link" in the plus menu (80e2808a): the picked file goes to the page, which sends it with the message. */
     onfilelink?: (file: DriveFileOption) => void
     loadDriveFiles?: (query: string, signal?: AbortSignal) => Promise<DriveFileOption[]>
     onpaste?: (e: ClipboardEvent) => void
@@ -172,6 +172,8 @@
   let folderOpen = $state(false)
   let fileOpen = $state(false)
   let voiceActive = $state(false)
+  /** The mic in the row's look: the core's kit takes it (`micVariant`), the SDK types vendored here do not know it yet. */
+  const micLook = { micVariant: 'secondary' as const }
 
   async function addTranscript(text: string, recording: VoiceRecording) {
     value = appendVoiceTranscript(value, text)
@@ -275,6 +277,27 @@
     }
   }
 
+  /**
+   * What a menu's picked entry does once the menu is gone: it moves the focus (into a
+   * picker, back into the text), which an open menu would take back.
+   */
+  let afterMenu: (() => void) | null = null
+
+  function menuClosed(e: Event) {
+    const run = afterMenu
+    if (!run) return
+    afterMenu = null
+    e.preventDefault()
+    run()
+  }
+
+  function closePickers() {
+    emojiOpen = false
+    emojiFull = false
+    folderOpen = false
+    fileOpen = false
+  }
+
   const tools: Array<{ f: Format; label: string; icon: typeof Bold }> = [
     { f: 'bold', label: m.messages_composer_bold(), icon: Bold },
     { f: 'italic', label: m.messages_composer_italic(), icon: Italic },
@@ -295,30 +318,21 @@
   {ondragleave}
   {ondrop}
 >
+  <!-- Its corner is concentric with the round controls (inset + half a control), as in the AI chat. -->
   <div
     class={[
-      'rounded-xl border bg-background shadow-xs transition-colors focus-within:border-ring',
-      dragging ? 'border-primary ring-2 ring-primary/30' : 'border-border',
+      'composer flex flex-col gap-2 border bg-card p-2.5 transition-[border-color]',
+      dragging ? 'border-primary ring-2 ring-primary/30' : 'border-border focus-within:border-foreground/25',
     ]}
   >
-    <div class="flex items-center gap-0.5 border-b border-border/70 px-1.5 py-1" role="toolbar" aria-label={m.messages_composer_formatting()}>
-      {#each tools as t (t.f)}
-        <Button variant="ghost" size="icon-xs" class="text-muted-foreground"
-          aria-label={t.label}
-          title={t.label}
-          data-testid="composer-format-{t.f}"
-          onclick={() => format(t.f)}><t.icon /></Button
-        >
-      {/each}
-    </div>
     {@render above?.()}
-    <div class="relative">
+    <div class="relative flex px-2 pt-1">
       {#if suggesting}
         <ul
           id={listId}
           role="listbox"
           aria-label={m.messages_mention_list()}
-          class="absolute bottom-full left-1.5 z-20 mb-1 max-h-80 w-80 max-w-[calc(100%-0.75rem)] overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-md"
+          class="glass absolute bottom-full left-0 z-20 mb-1 max-h-80 w-80 max-w-full overflow-y-auto rounded-xl p-1 shadow-xl shadow-black/5"
           data-testid="{inputTestid}-mentions"
         >
           {#each suggestions as s, i (s.id)}
@@ -355,7 +369,7 @@
         bind:value
         rows={1}
         dictation={false}
-        class="block max-h-60 min-h-11 resize-none border-0 py-2.5 focus-visible:ring-0 dark:bg-transparent"
+        class="max-h-60 min-h-6 resize-none rounded-none bg-transparent p-0 leading-6 shadow-none focus-visible:ring-0"
         {placeholder}
         role={mentionables ? 'combobox' : undefined}
         aria-label={label}
@@ -378,43 +392,65 @@
         {onpaste}
       />
     </div>
-    <div class="relative flex items-center gap-0.5 px-1.5 pb-1.5">
+    <div class="relative flex items-center gap-1.5">
       {#if !voiceActive}
-      {#if onattach}
-        <Button variant="ghost" size="icon" class="text-muted-foreground"
-          aria-label={m.messages_composer_attach()}
-          title={m.messages_composer_attach_title()}
-          data-testid={attachTestid}
-          onclick={onattach}><Paperclip /></Button
-        >
+      {#if onattach || driveFolders || onfilelink}
+        <DropdownMenu.Root onOpenChange={(open) => open && closePickers()}>
+          <DropdownMenu.Trigger>
+            {#snippet child({ props })}
+              <Button {...props} variant="secondary" size="icon" class="shrink-0"
+                aria-label={m.messages_composer_add()}
+                title={m.messages_composer_add()}
+                data-testid="{inputTestid}-add"><Plus strokeWidth={1.75} aria-hidden="true" /></Button
+              >
+            {/snippet}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content side="top" sideOffset={8} class="w-max" onCloseAutoFocus={menuClosed}>
+            {#if onattach}
+              <DropdownMenu.Item title={m.messages_composer_attach_title()} data-testid={attachTestid} onSelect={onattach}
+                ><Paperclip aria-hidden="true" />{m.messages_composer_attach()}</DropdownMenu.Item
+              >
+            {/if}
+            {#if onfilelink}
+              <DropdownMenu.Item data-testid="composer-drive-file" onSelect={() => (afterMenu = toggleFile)}
+                ><FileSymlink aria-hidden="true" />{m.messages_file_link_button()}</DropdownMenu.Item
+              >
+            {/if}
+            {#if driveFolders}
+              <DropdownMenu.Item data-testid={driveFolderTestid} onSelect={() => (afterMenu = toggleFolder)}
+                ><Folder aria-hidden="true" />{m.messages_folder_picker_label()}</DropdownMenu.Item
+              >
+            {/if}
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
       {/if}
-      {#if driveFolders}
-        <Button variant="ghost" size="icon" class="text-muted-foreground"
-          aria-label={m.messages_composer_link_folder()}
-          title={m.messages_folder_picker_label()}
-          aria-expanded={folderOpen}
-          data-testid={driveFolderTestid}
-          onclick={toggleFolder}><Folder /></Button
-        >
-      {/if}
-      {#if onfilelink}
-        <Button variant="ghost" size="icon" class="text-muted-foreground"
-          aria-label={m.messages_file_link_button()}
-          title={m.messages_file_link_button()}
-          aria-expanded={fileOpen}
-          data-testid="composer-drive-file"
-          onclick={toggleFile}><FileSymlink /></Button
-        >
-      {/if}
-      <Button variant="ghost" size="icon" class="text-muted-foreground"
+      <Button variant="secondary" size="icon" class="shrink-0"
         aria-label={m.messages_composer_insert_emoji()}
         title={m.messages_composer_emoji()}
         aria-expanded={emojiOpen}
         data-testid="composer-emoji"
-        onclick={toggleEmoji}><Smile /></Button
+        onclick={toggleEmoji}><Smile strokeWidth={1.75} aria-hidden="true" /></Button
       >
+      <DropdownMenu.Root onOpenChange={(open) => open && closePickers()}>
+        <DropdownMenu.Trigger>
+          {#snippet child({ props })}
+            <Button {...props} variant="secondary" size="icon" class="shrink-0"
+              aria-label={m.messages_composer_formatting()}
+              title={m.messages_composer_formatting()}
+              data-testid="{inputTestid}-format"><ALargeSmall strokeWidth={1.75} aria-hidden="true" /></Button
+            >
+          {/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content side="top" sideOffset={8} class="w-max" onCloseAutoFocus={menuClosed}>
+          {#each tools as t (t.f)}
+            <DropdownMenu.Item data-testid="composer-format-{t.f}" onSelect={() => (afterMenu = () => format(t.f))}
+              ><t.icon aria-hidden="true" />{t.label}</DropdownMenu.Item
+            >
+          {/each}
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
       {#if folderOpen}
-        <div class="absolute bottom-full left-1.5 z-20 mb-1">
+        <div class="absolute bottom-full left-0 z-20 mb-2">
           <DriveFolderPicker
             load={loadDriveFolders}
             onpick={addDriveFolder}
@@ -423,17 +459,17 @@
         </div>
       {/if}
       {#if fileOpen}
-        <div class="absolute bottom-full left-1.5 z-20 mb-1">
+        <div class="absolute bottom-full left-0 z-20 mb-2">
           <DriveFilePicker load={loadDriveFiles} onpick={pickFile} onclose={closeFile} />
         </div>
       {/if}
       {#if emojiOpen && emojiFull}
-        <div class="absolute bottom-full left-1.5 z-20 mb-1">
+        <div class="absolute bottom-full left-0 z-20 mb-2">
           <EmojiPicker label={m.messages_composer_insert_emoji()} onpick={addEmoji} onclose={closeEmoji} />
         </div>
       {:else if emojiOpen}
         <div
-          class="absolute bottom-full left-1.5 z-20 mb-1 grid w-max grid-cols-6 gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md"
+          class="glass absolute bottom-full left-0 z-20 mb-2 grid w-max grid-cols-6 gap-0.5 rounded-xl p-1 shadow-xl shadow-black/5"
           role="menu"
           aria-label={m.messages_composer_insert_emoji()}
         >
@@ -453,14 +489,10 @@
           >
         </div>
       {/if}
-      {#if hint}
-        <span class="ml-2 hidden truncate type-small text-muted-foreground sm:flex sm:items-center sm:gap-1">
-          <Kbd.Root>Enter</Kbd.Root> {m.messages_composer_hint_send()} · <Kbd.Root>Shift+Enter</Kbd.Root> {m.messages_composer_hint_newline()}
-        </span>
-      {/if}
       {/if}
       <VoiceDictation
         bind:active={voiceActive}
+        {...micLook}
         class={voiceActive ? '' : 'ml-auto'}
         testid="{inputTestid}-voice"
         ontranscript={(text, recording) => void addTranscript(text, recording)}
@@ -468,15 +500,32 @@
       {#if !voiceActive}
       <Button
         type="submit"
-        variant={canSend ? 'default' : 'ghost'}
+        variant={canSend ? 'default' : 'secondary'}
         size="icon"
-        class={['ml-1', !canSend && 'text-muted-foreground']}
+        class="shrink-0"
         disabled={!canSend}
         aria-label={m.messages_composer_send()}
         title={m.messages_composer_send()}
-        data-testid={sendTestid}><SendHorizontal /></Button
+        data-testid={sendTestid}><ArrowUp strokeWidth={2} aria-hidden="true" /></Button
       >
       {/if}
     </div>
   </div>
 </form>
+
+<style>
+  .composer {
+    --button-radius: 9999px;
+    border-radius: calc(var(--button-h) / 2 + 0.625rem);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 4%),
+      0 8px 24px -12px rgb(0 0 0 / 12%);
+  }
+  /* A finger needs more than the kit's 32px, as in the AI chat. */
+  @media (pointer: coarse) {
+    .composer {
+      --control-h: 2.25rem;
+      --button-h: 2.25rem;
+    }
+  }
+</style>

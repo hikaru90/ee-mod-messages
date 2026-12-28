@@ -1652,7 +1652,7 @@
           {/if}
           {#if notice}
             <p
-              class="px-3 pt-2 text-xs text-muted-foreground"
+              class="px-2 pt-1 type-small text-muted-foreground"
               role="status"
               data-testid="messages-notice"
             >
@@ -1661,7 +1661,7 @@
           {/if}
           {#if errorText}
             <ErrorNotice
-              class="px-3 pt-2 text-xs"
+              class="px-2 pt-1 text-xs"
               testid="messages-error"
               error={errorText.error}
               agent={errorText.agent}
@@ -1750,7 +1750,6 @@
         sendTestid="thread-send"
         {mentionables}
         me={data.me}
-        hint={false}
         dragging={threadDragging}
         onsend={sendReply}
         onattach={() => threadFileInput?.click()}
@@ -1780,9 +1779,9 @@
 </div>
 
 {#snippet linkedChip(f: DriveFileOption, onremove: () => void, testid: string)}
-  <div class="px-3 pt-2.5">
+  <div class="flex">
     <span
-      class="inline-flex max-w-72 items-center gap-2 rounded-lg border border-border bg-foreground/[0.03] py-1.5 pr-1 pl-2 text-xs"
+      class="inline-flex max-w-72 items-center gap-2 rounded-2xl border border-border bg-foreground/[0.03] py-1.5 pr-1 pl-2 text-xs"
       data-testid={testid}
       data-file-id={f.id}
     >
@@ -1802,12 +1801,12 @@
 {#snippet pendingList(items: PendingFile[], target: 'log' | 'thread')}
   {#if items.length > 0}
     <ul
-      class="flex flex-wrap gap-2 px-3 pt-2.5"
+      class="flex flex-wrap gap-2"
       data-testid={target === 'thread' ? 'thread-pending' : 'messages-pending'}
     >
       {#each items as p (p.key)}
         <li
-          class="flex max-w-60 items-center gap-2 rounded-lg border border-border bg-foreground/[0.03] py-1.5 pr-1 pl-2 text-xs"
+          class="flex max-w-60 items-center gap-2 rounded-2xl border border-border bg-foreground/[0.03] py-1.5 pr-1.5 pl-3 text-xs"
           data-testid={target === 'thread' ? 'thread-pending-file' : 'messages-pending-file'}
           data-status={p.status}
           data-name={p.name}

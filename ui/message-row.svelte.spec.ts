@@ -50,6 +50,15 @@ describe('message-row.svelte', () => {
     await expect.element(mention).toHaveAttribute('data-mention', 'me')
   })
 
+  it('a quoted line (“> …”) sits on a soft fill, with no bar on its left (wish 2d533875)', async () => {
+    render(MessageRow, props({ message: { ...base, body: '> Delivery in week 7\n\nThat works.' } }))
+    const quoted = page.getByTestId('messages-body').getByText('Delivery in week 7')
+    await expect.element(quoted).toBeVisible()
+    const look = getComputedStyle(quoted.element().closest('blockquote')!)
+    expect(look.borderLeftWidth).toBe('0px')
+    expect(look.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+  })
+
   it('a voice message plays its recording from above the transcript; one without a kept recording is just its text', async () => {
     render(MessageRow, props({ message: { ...base, body: 'Treffen um drei', voice: [{ fileId: 'f-1', mime: 'audio/webm', size: 9000, durationMs: 4200 }] } }))
     const player = page.getByTestId('messages-voice')

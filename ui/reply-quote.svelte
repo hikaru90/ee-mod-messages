@@ -10,8 +10,8 @@
   import { m } from './m'
 
   /**
-   * A quoted original (Contribute 2a58bcc8, WhatsApp-style "Reply"): a thin
-   * accent bar, the author and the first line (or the file marker). Above a
+   * A quoted original (Contribute 2a58bcc8, WhatsApp-style "Reply"): on a
+   * soft fill (no side bar, owner 2026-12-23), the author and the first line (or the file marker). Above a
    * reply it is a button that jumps to the original; in the composer it reads
    * "Replying to …" with a dismiss button.
    */
@@ -46,7 +46,6 @@
 </script>
 
 {#snippet content()}
-  <span class="h-auto w-0.5 shrink-0 self-stretch rounded-full bg-primary/60" aria-hidden="true"></span>
   <span class="min-w-0 flex-1">
     {#if quote.deleted}
       <span class="block type-small text-muted-foreground italic" data-testid="reply-quote-deleted">{m.messages_quote_deleted()}</span>
@@ -73,7 +72,7 @@
 {/snippet}
 
 {#if composer}
-  <div class="mx-3 mt-2.5 flex items-stretch gap-2 rounded-lg bg-foreground/[0.04] py-1.5 pr-1 pl-2" data-testid="reply-preview">
+  <div class="flex items-stretch gap-2 rounded-2xl bg-foreground/[0.04] py-2 pr-1.5 pl-3" data-testid="reply-preview">
     {@render content()}
     <Button variant="ghost" size="icon-xs" class="shrink-0 self-center text-muted-foreground"
       aria-label={m.messages_quote_cancel()}

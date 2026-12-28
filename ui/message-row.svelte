@@ -612,8 +612,11 @@
     color: inherit;
   }
   .message-body :global(blockquote) {
-    border-left: 3px solid var(--border);
-    padding-left: 0.75rem;
+    width: fit-content;
+    max-width: 100%;
+    border-radius: 0.75rem;
+    background: color-mix(in oklab, currentColor 5%, transparent);
+    padding: 0.375rem 0.75rem;
     color: var(--muted-foreground);
   }
   .message-body :global(a) {
