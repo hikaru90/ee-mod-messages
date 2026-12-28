@@ -17,10 +17,13 @@ import { MAX_QUERY, searchMessages } from './search'
 import {
   shownConversationMembers,
   createChannel,
+  deleteConversation,
   deleteMessage,
   editMessage,
   fileLinkAccess,
   messageFiles,
+  hiddenChannels,
+  hideConversation,
   listConversations,
   listMessages,
   listThread,
@@ -31,6 +34,7 @@ import {
   openDm,
   postMessage,
   renameConversation,
+  showConversation,
   toggleReaction,
   uploadAttachments,
   type MessageDto,
@@ -241,12 +245,14 @@ export function createMessagesTools(
     activity: string,
     inputSchema: S,
     run: (userId: string, d: MessagesDeps, input: z.infer<S>, ctx: ToolContext) => Promise<unknown>,
+    approvalRisk?: ToolDescriptor['approvalRisk'],
   ): ToolDescriptor {
     return {
       name,
       module: MESSAGES_MODULE_ID,
       summary,
       auditClass: 'mutate',
+      ...(approvalRisk ? { approvalRisk } : {}),
       activity: () => activity,
       inputSchema,
       permission: PERSON,
@@ -263,13 +269,13 @@ export function createMessagesTools(
       name: 'messages.list_channels',
       module: MESSAGES_MODULE_ID,
       summary:
-        'List the team chat conversations you may read: channels (and, for a member, their direct messages) with unread counts.',
+        'List the team chat conversations you may read: channels (and, for a member, their direct messages) with unread counts; `hidden`: the channels this member hid from their list (messages.show_conversation brings one back).',
       auditClass: 'read',
       inputSchema: listInput,
       permission: { roles: ['admin', 'member', 'agent'] },
       handler: async (ctx) => {
         const d = await deps()
-        if (isMember(ctx)) return { conversations: await listConversations(d, ctx.principal.id) }
+        if (isMember(ctx)) return { conversations: await listConversations(d, ctx.principal.id), hidden: await hiddenChannels(d, ctx.principal.id) }
         return {
           conversations: (await companyChannels(d)).map((c) => ({ id: c.id, kind: c.kind, title: c.name, topic: c.topic })),
         }
@@ -404,6 +410,34 @@ export function createMessagesTools(
       'Named a group chat',
       renameInput,
       async (userId, d, i) => ({ conversation: await renameConversation(d, userId, i.conversation_id, i.name) }),
+    ),
+    write(
+      'messages.hide_conversation',
+      'Take a conversation out of your own list; nobody else sees a change. A direct message or group chat is deleted for you with its history so far and comes back with the next message, showing only what came after. A channel keeps its history and comes back when someone mentions you, when you write in it, or with messages.show_conversation.',
+      'Removed a conversation from their list',
+      conversationInput,
+      async (userId, d, i) => {
+        const { clearPushes } = await hideConversation(d, userId, i.conversation_id)
+        if (clearPushes) liveReadElsewhere(d, userId, i.conversation_id)
+      },
+      'destructive',
+    ),
+    write(
+      'messages.show_conversation',
+      'Bring a channel you hid (messages.list_channels, `hidden`) back into your list.',
+      'Brought a conversation back into their list',
+      conversationInput,
+      async (userId, d, i) => ({ conversation: await showConversation(d, userId, i.conversation_id) }),
+    ),
+    write(
+      'messages.delete_conversation',
+      'Delete a channel or group chat (three or more people) with all its messages FOR EVERYONE, for good: only its creator or an owner/admin in it; recorded in the audit log. Its files stay in the Drive. To remove a chat from your own list only, use messages.hide_conversation.',
+      'Deleted a conversation for everyone',
+      conversationInput,
+      async (userId, d, i) => {
+        await deleteConversation(d, userId, i.conversation_id)
+      },
+      'destructive',
     ),
     write(
       'messages.upload_attachments',

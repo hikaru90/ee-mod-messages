@@ -53,15 +53,17 @@ export async function searchMessages(
   const partial = await backfill(d, search, actorId, c.id)
   const [queryVector] = await search.embed(actorId, [query])
   if (!queryVector) throw new Error('messages: embedder returned no vector for the query')
+  // What the person deleted for themselves is not found either.
+  const since = await d.store.clearedAt(c.id, actorId)
   const [keyword, semantic] = await Promise.all([
-    d.store.keywordSearch(c.id, query, limit),
-    d.store.semanticSearch(c.id, queryVector, SEMANTIC_MAX_DISTANCE, limit),
+    d.store.keywordSearch(c.id, query, limit, since),
+    d.store.semanticSearch(c.id, queryVector, SEMANTIC_MAX_DISTANCE, limit, since),
   ])
 
   const semanticIds = new Set(semantic.map((m) => m.id))
   const keywordIds = new Set(keyword.map((m) => m.id))
   const ordered = [...keyword, ...semantic.filter((m) => !keywordIds.has(m.id))].slice(0, limit)
-  const dtos = await messageDtos(d, ordered, await peopleById(d, actorId))
+  const dtos = await messageDtos(d, ordered, await peopleById(d, actorId), since)
   return {
     hits: dtos.map((message) => ({
       message,

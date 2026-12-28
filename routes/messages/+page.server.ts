@@ -4,7 +4,7 @@ import { embedsOf, resolveMaxUploadBytes } from 'eigen-sdk/official'
 import { CALL_BUTTON_EMBED } from 'eigen-sdk/official/published/calls/embeds'
 import { mentionNamesOf } from 'eigen-sdk/official/published/coworkers/handle'
 import { messagesContext } from '../../context'
-import { hiddenPeople, listConversations, presentPeople, REACTION_EMOJI } from '../../service'
+import { hiddenChannels, hiddenPeople, listConversations, presentPeople, REACTION_EMOJI } from '../../service'
 
 /**
  * /messages (phase-workspace C1): the person's channels and DMs with unread
@@ -21,8 +21,9 @@ export const load = (async (event) => {
   const { messagesDeps } = await import('../../live')
   const d = await messagesDeps()
   const cursor = await d.store.latestEventId()
-  const [conversations, people, privacy, groups, role, callButton] = await Promise.all([
+  const [conversations, hidden, people, privacy, groups, role, callButton] = await Promise.all([
     listConversations(d, locals.user.id),
+    hiddenChannels(d, locals.user.id),
     d.directory.listPeople(),
     d.privacy.forViewer(locals.user.id),
     d.access.listGroups(),
@@ -38,6 +39,8 @@ export const load = (async (event) => {
     maxUploadBytes: resolveMaxUploadBytes(process.env),
     cursor,
     conversations,
+    /** Channels this person hid (the list's Hidden channels). */
+    hiddenChannels: hidden,
     /**
      * The pickers' people as this person is shown them (privacy mode: hidden people left out, no
      * emails), each with what @mention highlighting lights up for them (mentionNamesOf, read here

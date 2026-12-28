@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { Input, Heading } from 'eigen-sdk/official/ui'
+  import { Input, Heading, DropdownMenu } from 'eigen-sdk/official/ui'
   import type { DriveFileOption } from '../../ui/composer'
   import type { Mentionable } from '../../ui/mention'
   import type { load } from './+page.server'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
+  import Ellipsis from '@lucide/svelte/icons/ellipsis'
+  import EyeOff from '@lucide/svelte/icons/eye-off'
   import Hash from '@lucide/svelte/icons/hash'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import Lock from '@lucide/svelte/icons/lock'
@@ -14,6 +16,7 @@
   import Pencil from '@lucide/svelte/icons/pencil'
   import Plus from '@lucide/svelte/icons/plus'
   import SquarePen from '@lucide/svelte/icons/square-pen'
+  import Trash2 from '@lucide/svelte/icons/trash-2'
   import Users from '@lucide/svelte/icons/users'
   import X from '@lucide/svelte/icons/x'
   import { onDestroy, onMount, tick } from 'svelte'
@@ -86,6 +89,7 @@
     upsertConversation,
     type AttachmentView,
     type ConversationView,
+    type HiddenChannelView,
     isGroupChat,
     type MessageFrame,
     type MessageView,
@@ -120,6 +124,10 @@
     conversations = next
     void syncAppBadge(totalUnread(next))
   }
+  /** Channels this person took off their list (the Channels section's Hidden channels). */
+  // svelte-ignore state_referenced_locally
+  let hidden = $state<HiddenChannelView[]>(data.hiddenChannels)
+  let hiddenOpen = $state(false)
   let selectedId = $state<string | null>(null)
   let messages = $state<MessageView[]>([])
   let hasMore = $state(false)
@@ -880,6 +888,12 @@
   /** Naming a group chat (wish 2734a371): the header's inline field, null while closed. */
   let renaming = $state<{ id: string; name: string } | null>(null)
   let renameSaving = $state(false)
+  let renameEl = $state<HTMLInputElement | null>(null)
+  async function startRename(c: ConversationView) {
+    renaming = { id: c.id, name: c.named ? c.title : '' }
+    await tick()
+    renameEl?.focus()
+  }
   async function saveRename(e: SubmitEvent) {
     e.preventDefault()
     if (!renaming || renameSaving) return
@@ -899,8 +913,114 @@
   }
 
   async function refreshConversations() {
-    const fresh = await api<{ conversations: ConversationView[] }>('/api/messages/conversations')
+    const fresh = await api<{ conversations: ConversationView[]; hidden: HiddenChannelView[] }>('/api/messages/conversations')
     setConversations(fresh.conversations)
+    hidden = fresh.hidden
+  }
+
+  // ── hiding and deleting a conversation (wish 6fe38055) ───────────────────
+  /** The conversation the confirm is about; `everyone`: gone for all, otherwise only from my list. */
+  let chatDelete = $state<{ conversation: ConversationView; everyone: boolean } | null>(null)
+  let chatDeleteError = $state<PageError | null>(null)
+  let chatDeleting = $state(false)
+  /** What this tab is taking off the list itself: its own live frame needs no explanation. */
+  let leavingId: string | null = null
+  /** What a chosen menu entry does once the menu has closed (focus would jump back to the menu's button). */
+  let afterChatMenu: (() => void) | null = null
+
+  function chatMenuClosed(e: Event) {
+    const run = afterChatMenu
+    afterChatMenu = null
+    if (!run) return
+    e.preventDefault()
+    run()
+  }
+
+  function askChatDelete(conversation: ConversationView, everyone: boolean) {
+    chatDeleteError = null
+    chatDelete = { conversation, everyone }
+  }
+
+  function dropConversation(id: string) {
+    setConversations(conversations.filter((c) => c.id !== id))
+    if (selectedId === id) closeConversation()
+  }
+
+  async function confirmChatDelete() {
+    if (!chatDelete || chatDeleting) return
+    const { conversation, everyone } = chatDelete
+    chatDeleting = true
+    chatDeleteError = null
+    leavingId = conversation.id
+    try {
+      await api(
+        `/api/messages/conversations/${conversation.id}${everyone ? '' : '/hide'}`,
+        { method: everyone ? 'DELETE' : 'POST' },
+      )
+      drafts.clear(conversation.id)
+      dropConversation(conversation.id)
+      chatDelete = null
+    } catch (err) {
+      chatDeleteError = failure(err, 'Deleting a chat in Messages')
+    } finally {
+      leavingId = null
+      chatDeleting = false
+    }
+  }
+
+  /** A channel off my list: nothing is lost, so nothing is asked; Hidden channels brings it back. */
+  async function hideChannel(c: ConversationView) {
+    leavingId = c.id
+    try {
+      await api(`/api/messages/conversations/${c.id}/hide`, { method: 'POST' })
+      hidden = [...hidden.filter((h) => h.id !== c.id), { id: c.id, title: c.title, topic: c.topic, private: c.private }].sort(
+        (a, b) => a.title.localeCompare(b.title),
+      )
+      dropConversation(c.id)
+    } catch (err) {
+      errorText = failure(err, 'Hiding a channel in Messages')
+    } finally {
+      leavingId = null
+    }
+  }
+
+  async function showChannel(id: string) {
+    try {
+      const { conversation } = await api<{ conversation: ConversationView }>(
+        `/api/messages/conversations/${id}/hide`,
+        { method: 'DELETE' },
+      )
+      hidden = hidden.filter((h) => h.id !== id)
+      setConversations(upsertConversation(conversations, conversation))
+      void openConversation(id)
+    } catch (err) {
+      errorText = failure(err, 'Showing a hidden channel in Messages')
+    }
+  }
+
+  /** Reads the list again; a conversation that was open and is gone closes, saying so. */
+  async function syncList() {
+    try {
+      await refreshConversations()
+    } catch (err) {
+      console.error('[messages] reading the list again failed', err)
+      return
+    }
+    if (selectedId && !conversations.some((c) => c.id === selectedId)) closeGone()
+  }
+
+  function closeGone() {
+    closeConversation()
+    errorText = { error: msg.messages_page_link_gone(), agent: null, attempted: 'Reading a conversation in Messages' }
+  }
+
+  /** The live feed: deleted for everyone, or taken off my list in another tab. */
+  function onRemoved(id: string) {
+    if (leavingId === id) return
+    const wasOpen = selectedId === id
+    dropConversation(id)
+    if (wasOpen) closeGone()
+    void syncList()
   }
 
   function connect() {
@@ -917,6 +1037,8 @@
         'typing-error',
       ],
       onStatus: (status) => {
+        // A removal is not in the event log: after a gap the list is read again.
+        if (status === 'live' && live === 'reconnecting') void syncList()
         live = status
         if (status === 'live') typing = {}
       },
@@ -926,8 +1048,9 @@
           const { conversation } = payload as { conversation: ConversationView }
           setConversations(upsertConversation(conversations, conversation))
         } else if (type === 'read') {
-          const { conversationId, unread } = payload as { conversationId: string; unread: number }
-          setConversations(setUnread(conversations, conversationId, unread))
+          const { conversationId, unread, removed } = payload as { conversationId: string; unread: number; removed?: boolean }
+          if (removed) onRemoved(conversationId)
+          else setConversations(setUnread(conversations, conversationId, unread))
         } else if (type === 'presence') {
           const frame = payload as PresenceFrame
           presence = applyPresence(presence, frame)
@@ -1261,6 +1384,40 @@
               {msg.messages_page_add_channel()}
             </Button>
           </li>
+          {#if hidden.length > 0}
+            <li>
+              <Button
+                variant="ghost"
+                class="w-full justify-start gap-2.5 text-foreground/60 aria-expanded:bg-transparent"
+                aria-expanded={hiddenOpen}
+                data-testid="messages-hidden-toggle"
+                onclick={() => (hiddenOpen = !hiddenOpen)}
+              >
+                <span class="flex size-6 shrink-0 items-center justify-center"><EyeOff aria-hidden="true" /></span>
+                <span class="min-w-0 truncate">{msg.messages_page_hidden_channels()}</span>
+                <span class="ml-auto tabular-nums">{hidden.length}</span>
+              </Button>
+            </li>
+            {#if hiddenOpen}
+              {#each hidden as h (h.id)}
+                <li>
+                  <Button
+                    variant="ghost"
+                    class="w-full min-w-0 justify-start gap-2.5 text-foreground/60"
+                    title={msg.messages_page_show_channel({ name: h.title })}
+                    data-testid="messages-hidden-channel"
+                    onclick={() => showChannel(h.id)}
+                  >
+                    <span class="flex size-6 shrink-0 items-center justify-center"
+                      >{#if h.private}<Lock aria-hidden="true" />{:else}<Hash aria-hidden="true" />{/if}</span
+                    >
+                    <span class="min-w-0 truncate">{h.title}</span>
+                    <span class="ml-auto shrink-0 text-xs">{msg.messages_page_show()}</span>
+                  </Button>
+                </li>
+              {/each}
+            {/if}
+          {/if}
         </ul>
       {/if}
 
@@ -1359,14 +1516,13 @@
             {/if}
             {#if renaming && renaming.id === selected.id}
               <form class="flex min-w-0 items-center gap-1" onsubmit={saveRename} data-testid="messages-rename-form">
-                <!-- svelte-ignore a11y_autofocus -->
                 <Input
+                  bind:ref={renameEl}
                   class="font-normal"
                   dictation={false}
                   aria-label={msg.messages_page_rename_label()}
                   placeholder={msg.messages_page_rename()}
                   maxlength={80}
-                  autofocus
                   bind:value={renaming.name}
                   onkeydown={(e) => {
                     if (e.key === 'Escape') renaming = null
@@ -1379,15 +1535,6 @@
               </form>
             {:else}
               <span class="truncate">{selected.title}</span>
-              {#if isGroupChat(selected)}
-                <Button variant="ghost" size="icon-xs" class="shrink-0 text-muted-foreground"
-                  aria-label={msg.messages_page_rename()}
-                  title={msg.messages_page_rename()}
-                  data-testid="messages-rename"
-                  onclick={() => (renaming = { id: selected!.id, name: selected!.named ? selected!.title : '' })}
-                  ><Pencil /></Button
-                >
-              {/if}
             {/if}
             {#if selected.kind === 'dm' && dmWith.length === 1 && dmWith[0].kind === 'coworker'}
               <AiMark testid="messages-title-ai" />
@@ -1444,7 +1591,8 @@
               data-count={members.length}
               onclick={() => (membersOpen = !membersOpen)}
             >
-              <span class="flex -space-x-1" aria-hidden="true">
+              <Users class="@lg:hidden" aria-hidden="true" />
+              <span class="hidden -space-x-1 @lg:flex" aria-hidden="true">
                 {#each members.slice(0, 3) as p (p.id)}
                   <UserAvatar
                     name={p.name}
@@ -1515,6 +1663,57 @@
             </span>
           {/if}
         </div>
+        {#key selected.id}
+          {@const c = selected}
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger>
+              {#snippet child({ props })}
+                <Button
+                  {...props}
+                  variant="ghost"
+                  size="icon"
+                  aria-label={msg.messages_page_more()}
+                  title={msg.messages_page_more()}
+                  data-testid="messages-more"><Ellipsis /></Button
+                >
+              {/snippet}
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Content align="end" class="w-max" onCloseAutoFocus={chatMenuClosed}>
+              {#if isGroupChat(c)}
+                <DropdownMenu.Item
+                  data-testid="messages-rename"
+                  onSelect={() => (afterChatMenu = () => void startRename(c))}
+                  ><Pencil aria-hidden="true" />{msg.messages_page_rename()}</DropdownMenu.Item
+                >
+                <DropdownMenu.Separator />
+              {/if}
+              {#if c.kind === 'channel'}
+                <DropdownMenu.Item data-testid="messages-hide" onSelect={() => (afterChatMenu = () => void hideChannel(c))}
+                  ><EyeOff aria-hidden="true" />{msg.messages_page_hide_channel()}</DropdownMenu.Item
+                >
+              {:else}
+                <DropdownMenu.Item
+                  variant={isGroupChat(c) ? 'default' : 'destructive'}
+                  data-testid="messages-delete-mine"
+                  onSelect={() => (afterChatMenu = () => askChatDelete(c, false))}
+                  ><Trash2 aria-hidden="true" />{isGroupChat(c)
+                    ? msg.messages_page_delete_for_me()
+                    : msg.messages_page_delete_chat()}</DropdownMenu.Item
+                >
+              {/if}
+              {#if c.deletable}
+                <DropdownMenu.Item
+                  variant="destructive"
+                  data-testid="messages-delete-everyone"
+                  onSelect={() => (afterChatMenu = () => askChatDelete(c, true))}
+                  ><Trash2 aria-hidden="true" />{c.kind === 'channel'
+                    ? msg.messages_page_delete_channel()
+                    : msg.messages_page_delete_for_everyone()}</DropdownMenu.Item
+                >
+              {/if}
+            </DropdownMenu.Content>
+          </DropdownMenu.Root>
+        {/key}
       </header>
 
       <div
@@ -1917,6 +2116,48 @@
         >{msg.messages_row_delete()}</Button
       >
     </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root
+  open={chatDelete !== null}
+  onOpenChange={(open) => {
+    if (!open && !chatDeleting) chatDelete = null
+  }}
+>
+  <Dialog.Content class="max-w-sm" data-testid="messages-chat-delete">
+    {#if chatDelete}
+      {@const c = chatDelete.conversation}
+      <Dialog.Header>
+        <Dialog.Title
+          >{!chatDelete.everyone
+            ? msg.messages_page_delete_chat_title()
+            : c.kind === 'channel'
+              ? msg.messages_page_delete_channel_title({ name: c.title })
+              : msg.messages_page_delete_group_title()}</Dialog.Title
+        >
+        <Dialog.Description
+          >{chatDelete.everyone
+            ? msg.messages_page_delete_everyone_line()
+            : isGroupChat(c)
+              ? msg.messages_page_delete_mine_group_line()
+              : msg.messages_page_delete_mine_line({ name: c.title })}</Dialog.Description
+        >
+      </Dialog.Header>
+      {#if chatDeleteError}
+        <ErrorNotice
+          error={chatDeleteError.error}
+          agent={chatDeleteError.agent}
+          attempted={chatDeleteError.attempted}
+        />
+      {/if}
+      <Dialog.Footer>
+        <Button variant="outline" disabled={chatDeleting} onclick={() => (chatDelete = null)}>{msg.messages_cancel()}</Button>
+        <Button variant="destructive" disabled={chatDeleting} onclick={confirmChatDelete} data-testid="messages-chat-delete-confirm"
+          >{chatDelete.everyone ? msg.messages_page_delete_for_everyone() : msg.messages_row_delete()}</Button
+        >
+      </Dialog.Footer>
+    {/if}
   </Dialog.Content>
 </Dialog.Root>
 

@@ -7,7 +7,7 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import { accessOf, assertSourceScripts, auditOf, authOf, backgroundOf, chatImagesOf, directoryOf, embeddingsOf, privacyOf } from 'eigen-sdk/official'
 import { liveAccessPort } from './access-port'
 import { messagesContext } from './context'
-import { dbMessagesStore, MESSAGES_NOTIFY_CHANNEL, type MessagesDb } from './db-store'
+import { dbMessagesStore, MESSAGES_NOTIFY_CHANNEL, parseNotice, type MessagesDb } from './db-store'
 import { MessagesHub } from './hub'
 import { clearReadNotifications, notifyNewMessage, type ClearPort, type PushPort } from './notify'
 import * as schema from './schema'
@@ -187,11 +187,13 @@ export function messagesHub(ctx: OfficialModuleContext = messagesContext()): Pro
     await ctx.data.db().listen(
       MESSAGES_NOTIFY_CHANNEL,
       (payload) => {
-        const id = Number(payload)
-        if (!Number.isSafeInteger(id)) {
+        const notice = parseNotice(payload)
+        if (!notice) {
           console.error('[messages] ignoring malformed notify payload', payload)
           return
         }
+        if ('removal' in notice) return hub.dispatchRemoval(notice.removal)
+        const id = notice.event
         hub.dispatch(id).catch((err) => console.error('[messages] dispatch failed', { id, err }))
       },
       () => {

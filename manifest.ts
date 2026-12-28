@@ -11,6 +11,9 @@ export const MESSAGES_WRITE_TOOLS = [
   'messages.create_channel',
   'messages.open_dm',
   'messages.rename_conversation',
+  'messages.hide_conversation',
+  'messages.show_conversation',
+  'messages.delete_conversation',
   'messages.upload_attachments',
   'messages.post',
   'messages.edit',
@@ -20,6 +23,9 @@ export const MESSAGES_WRITE_TOOLS = [
   'messages.set_do_not_disturb',
   'messages.set_share_where',
 ] as const
+
+/** The writes that wait on the company's approval mode when the agent makes them: what is gone afterwards. */
+export const MESSAGES_GATED_TOOLS = ['messages.hide_conversation', 'messages.delete_conversation'] as const
 
 export const MESSAGES_TOOL_NAMES = [
   'messages.list_channels',
@@ -45,6 +51,7 @@ export const messagesManifest: OfficialModuleManifestFull = {
   version: '0.1.0',
   description: 'Team chat: channels and direct messages between the people in your company.',
   tools: [...MESSAGES_TOOL_NAMES],
+  approvalGated: [...MESSAGES_GATED_TOOLS],
   permissions: { roles: ['admin', 'agent'] },
   // Messages reach the company brain with their conversation's audience (brain-report.ts).
   brain: { kinds: ['message'] },

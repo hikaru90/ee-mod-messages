@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, exists, gt, inArray, isNull, lt, max, ne, or, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lt, max, ne, not, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import {
@@ -13,7 +13,7 @@ import {
   messages,
 } from './schema'
 import type * as schema from './schema'
-import { THREAD_REPLIERS, type Attachment, type Conversation, type Message, type MessageEvent, type MessagesStore, type NewEvent, type Reaction, type ThreadStats } from './store'
+import { THREAD_REPLIERS, type Attachment, type Conversation, type Message, type MessageEvent, type MessagesStore, type NewEvent, type Reaction, type Removal, type ThreadStats } from './store'
 
 /** Postgres channel every app process LISTENs on; the payload is the event id. */
 export const MESSAGES_NOTIFY_CHANNEL = 'ee_messages'
@@ -29,6 +29,20 @@ export const MESSAGE_EVENTS_LOCK = 0x65655f6d73
 
 /** The module's tables on its own connection (live.ts: ctx.data.db(), search_path mod_messages). */
 export type MessagesDb = PostgresJsDatabase<typeof schema>
+
+/** What announceRemoved sends on the same channel: JSON, where an event is a bare number (parseNotice). */
+const removalNotice = (r: Removal) => sql`select pg_notify(${MESSAGES_NOTIFY_CHANNEL}, ${JSON.stringify({ removed: r.conversationId, userId: r.userId })})`
+
+/** A payload of MESSAGES_NOTIFY_CHANNEL: a stored event's id, or a conversation that left a list; null: neither. */
+export function parseNotice(payload: string): { event: number } | { removal: Removal } | null {
+  if (!payload.startsWith('{')) {
+    const id = Number(payload)
+    return Number.isSafeInteger(id) ? { event: id } : null
+  }
+  const p = JSON.parse(payload) as { removed?: unknown; userId?: unknown }
+  if (typeof p.removed !== 'string' || !(p.userId === null || typeof p.userId === 'string')) return null
+  return { removal: { conversationId: p.removed, userId: p.userId } }
+}
 
 type Tx = Parameters<Parameters<MessagesDb['transaction']>[0]>[0]
 
@@ -159,6 +173,59 @@ export function dbMessagesStore(db: MessagesDb): MessagesStore {
         .where(and(eq(members.conversationId, id), gt(members.viewingAt, since)))
       return rows.map((r) => r.u)
     },
+    async hide(id, userId, at) {
+      const set = { hiddenAt: at.hiddenAt, ...(at.clearedAt ? { clearedAt: at.clearedAt } : {}) }
+      await db
+        .insert(members)
+        .values({ conversationId: id, userId, ...set })
+        .onConflictDoUpdate({ target: [members.conversationId, members.userId], set })
+    },
+    async show(id, userId) {
+      await db.update(members).set({ hiddenAt: null }).where(and(eq(members.conversationId, id), eq(members.userId, userId)))
+    },
+    async hiddenFor(userId) {
+      const mentionsMe = exists(
+        db.select({ one: sql`1` }).from(mentions).where(and(eq(mentions.messageId, messages.id), eq(mentions.userId, userId))),
+      )
+      const since = exists(
+        db
+          .select({ one: sql`1` })
+          .from(messages)
+          .where(
+            and(
+              eq(messages.conversationId, members.conversationId),
+              isNull(messages.deletedAt),
+              gt(messages.createdAt, members.hiddenAt),
+              or(eq(conversations.kind, 'dm'), mentionsMe),
+            ),
+          ),
+      )
+      const rows = await db
+        .select({ id: members.conversationId })
+        .from(members)
+        .innerJoin(conversations, eq(conversations.id, members.conversationId))
+        .where(and(eq(members.userId, userId), isNotNull(members.hiddenAt), not(since)))
+      return new Set(rows.map((r) => r.id))
+    },
+    async clearedAt(id, userId) {
+      const [row] = await db
+        .select({ at: members.clearedAt })
+        .from(members)
+        .where(and(eq(members.conversationId, id), eq(members.userId, userId)))
+        .limit(1)
+      return row?.at ?? null
+    },
+    async deleteConversation(id) {
+      await db.transaction(async (tx) => {
+        // Members, messages (with reactions, attachments, mentions, embeddings) and events go with it.
+        await tx.delete(conversations).where(eq(conversations.id, id))
+        await tx.delete(driveFolders).where(eq(driveFolders.scope, id))
+        await tx.execute(removalNotice({ conversationId: id, userId: null }))
+      })
+    },
+    async announceRemoved(r) {
+      await db.execute(removalNotice(r))
+    },
     async insertMessage(m: Message) {
       await db.insert(messages).values(m)
     },
@@ -209,7 +276,7 @@ export function dbMessagesStore(db: MessagesDb): MessagesStore {
         .returning({ id: messages.id })
       return rows.length > 0
     },
-    async keywordSearch(conversationId, query, limit) {
+    async keywordSearch(conversationId, query, limit, since) {
       return (await db
         .select()
         .from(messages)
@@ -218,20 +285,21 @@ export function dbMessagesStore(db: MessagesDb): MessagesStore {
             eq(messages.conversationId, conversationId),
             isNull(messages.deletedAt),
             ne(messages.body, ''),
+            since ? gt(messages.createdAt, since) : undefined,
             sql`to_tsvector('simple', ${messages.body}) @@ websearch_to_tsquery('simple', ${query})`,
           ),
         )
         .orderBy(desc(messages.createdAt), desc(messages.id))
         .limit(limit)) as Message[]
     },
-    async semanticSearch(conversationId, embedding, maxDistance, limit) {
+    async semanticSearch(conversationId, embedding, maxDistance, limit, since) {
       // pgvector lives in the company schema; the module's search_path is mod_messages alone, so its type and operator are qualified.
       const distance = sql`${embeddings.embedding} OPERATOR(public.<=>) ${JSON.stringify(embedding)}::public.vector`
       const rows = await db
         .select({ m: messages })
         .from(messages)
         .innerJoin(embeddings, eq(embeddings.messageId, messages.id))
-        .where(and(eq(messages.conversationId, conversationId), isNull(messages.deletedAt), sql`${distance} <= ${maxDistance}`))
+        .where(and(eq(messages.conversationId, conversationId), isNull(messages.deletedAt), since ? gt(messages.createdAt, since) : undefined, sql`${distance} <= ${maxDistance}`))
         .orderBy(distance)
         .limit(limit)
       return rows.map((r) => r.m as Message)
@@ -260,13 +328,14 @@ export function dbMessagesStore(db: MessagesDb): MessagesStore {
         .where(eq(messages.parentId, parentId))
         .orderBy(asc(messages.createdAt), asc(messages.id))) as Message[]
     },
-    async threadStats(parentIds) {
+    async threadStats(parentIds, since) {
       const out = new Map<string, ThreadStats>()
+      const after = since ? gt(messages.createdAt, since) : undefined
       if (parentIds.length === 0) return out
       const rows = await db
         .select({ parentId: messages.parentId, n: count(), last: max(messages.createdAt) })
         .from(messages)
-        .where(and(inArray(messages.parentId, parentIds), isNull(messages.deletedAt)))
+        .where(and(inArray(messages.parentId, parentIds), isNull(messages.deletedAt), after))
         .groupBy(messages.parentId)
       for (const r of rows) if (r.parentId) out.set(r.parentId, { replyCount: Number(r.n), lastReplyAt: r.last, replierIds: [] })
       if (out.size === 0) return out
@@ -274,7 +343,7 @@ export function dbMessagesStore(db: MessagesDb): MessagesStore {
       const repliers = await db
         .select({ parentId: messages.parentId, u: messages.authorId, last: max(messages.createdAt) })
         .from(messages)
-        .where(and(inArray(messages.parentId, [...out.keys()]), isNull(messages.deletedAt)))
+        .where(and(inArray(messages.parentId, [...out.keys()]), isNull(messages.deletedAt), after))
         .groupBy(messages.parentId, messages.authorId)
         .orderBy(desc(max(messages.createdAt)))
       for (const r of repliers) {
@@ -290,7 +359,14 @@ export function dbMessagesStore(db: MessagesDb): MessagesStore {
         .where(or(eq(messages.id, parentId), eq(messages.parentId, parentId)))
       return rows.map((r) => r.u)
     },
-    async listMessagesBefore(id, before, limit) {
+    async listMessagesBefore(id, before, limit, since) {
+      const reply = alias(messages, 'later_reply')
+      const after = since
+        ? or(
+            gt(messages.createdAt, since),
+            exists(db.select({ one: sql`1` }).from(reply).where(and(eq(reply.parentId, messages.id), isNull(reply.deletedAt), gt(reply.createdAt, since)))),
+          )
+        : undefined
       const older = before
         ? or(
             lt(messages.createdAt, before.createdAt),
@@ -300,7 +376,7 @@ export function dbMessagesStore(db: MessagesDb): MessagesStore {
       return (await db
         .select()
         .from(messages)
-        .where(and(eq(messages.conversationId, id), isNull(messages.parentId), older))
+        .where(and(eq(messages.conversationId, id), isNull(messages.parentId), older, after))
         .orderBy(desc(messages.createdAt), desc(messages.id))
         .limit(limit)) as Message[]
     },

@@ -193,7 +193,12 @@ export type ConversationView = {
   memberIds: string[]
   /** A group chat its members named (the title is that name). */
   named?: boolean
+  /** This person may delete it for everyone (a channel's or group chat's creator, an owner or admin). */
+  deletable?: boolean
 }
+
+/** A channel this person hid from their list. */
+export type HiddenChannelView = { id: string; title: string; topic: string; private: boolean }
 
 /** A direct message with three or more people: it may carry a name (wish 2734a371). */
 export const isGroupChat = (c: Pick<ConversationView, 'kind' | 'memberIds'>) => c.kind === 'dm' && c.memberIds.length >= 3

@@ -1,7 +1,7 @@
-import { THREAD_REPLIERS, type Attachment, type CallSummary, type Conversation, type Directory, type Message, type MessageEvent, type MessagesStore, type NewEvent, type Person, type Reaction, type ThreadStats } from './store'
+import { THREAD_REPLIERS, type Attachment, type CallSummary, type Conversation, type Directory, type Message, type MessageEvent, type MessagesStore, type NewEvent, type Person, type Removal, type Reaction, type ThreadStats } from './store'
 import type { ModulePrivacy, ModulePrivacyView } from 'eigen-sdk/official'
 
-type MemberRow = { lastReadAt: Date | null; viewingAt: Date | null; pushedAt?: Date | null }
+type MemberRow = { lastReadAt: Date | null; viewingAt: Date | null; pushedAt?: Date | null; hiddenAt?: Date | null; clearedAt?: Date | null }
 
 /** In-memory MessagesStore (tests). `onEvent` stands in for pg_notify. */
 export class MemoryMessagesStore implements MessagesStore {
@@ -9,12 +9,15 @@ export class MemoryMessagesStore implements MessagesStore {
   members = new Map<string, Map<string, MemberRow>>()
   messages = new Map<string, Message>()
   events: MessageEvent[] = []
+  /** Deleted conversations: their events are gone too (ids here are positions, so the rows stay). */
+  private gone = new Set<string>()
   reactions: Reaction[] = []
   attachments: Attachment[] = []
   folders = new Map<string, string>()
   mentions = new Map<string, string[]>()
   embeddings = new Map<string, number[]>()
   onEvent: ((id: number) => void) | null = null
+  onRemoved: ((r: Removal) => void) | null = null
 
   private rows(id: string) {
     let m = this.members.get(id)
@@ -92,6 +95,37 @@ export class MemoryMessagesStore implements MessagesStore {
   async viewersSince(id: string, since: Date) {
     return [...this.rows(id)].filter(([, r]) => r.viewingAt && r.viewingAt >= since).map(([u]) => u)
   }
+  async hide(id: string, userId: string, at: { hiddenAt: Date; clearedAt?: Date }) {
+    const rows = this.rows(id)
+    rows.set(userId, { lastReadAt: null, viewingAt: null, ...rows.get(userId), ...at })
+  }
+  async show(id: string, userId: string) {
+    const row = this.rows(id).get(userId)
+    if (row) row.hiddenAt = null
+  }
+  async hiddenFor(userId: string) {
+    const out = new Set<string>()
+    for (const [id, c] of this.conversations) {
+      const at = this.rows(id).get(userId)?.hiddenAt
+      const back = (m: Message) => !m.deletedAt && at && m.createdAt > at && (c.kind === 'dm' || !!this.mentions.get(m.id)?.includes(userId))
+      if (at && !this.ordered(id).some(back)) out.add(id)
+    }
+    return out
+  }
+  async clearedAt(id: string, userId: string) {
+    return this.rows(id).get(userId)?.clearedAt ?? null
+  }
+  async deleteConversation(id: string) {
+    this.conversations.delete(id)
+    this.members.delete(id)
+    this.folders.delete(id)
+    this.gone.add(id)
+    for (const m of [...this.messages.values()]) if (m.conversationId === id) this.messages.delete(m.id)
+    this.onRemoved?.({ conversationId: id, userId: null })
+  }
+  async announceRemoved(r: Removal) {
+    this.onRemoved?.(r)
+  }
   async insertMessage(m: Message) {
     this.messages.set(m.id, { ...m })
   }
@@ -140,14 +174,14 @@ export class MemoryMessagesStore implements MessagesStore {
     return this.ordered(id).filter((m) => !m.deletedAt && m.body !== '').reverse()
   }
   /** Test double for Postgres full-text: every query word appears as a word of the body. */
-  async keywordSearch(id: string, query: string, limit: number) {
+  async keywordSearch(id: string, query: string, limit: number, since: Date | null = null) {
     const words = (t: string) => t.toLowerCase().split(/\W+/).filter(Boolean)
     const q = words(query)
     return this.searchable(id)
-      .filter((m) => q.length > 0 && q.every((w) => words(m.body).includes(w)))
+      .filter((m) => q.length > 0 && q.every((w) => words(m.body).includes(w)) && (!since || m.createdAt > since))
       .slice(0, limit)
   }
-  async semanticSearch(id: string, embedding: number[], maxDistance: number, limit: number) {
+  async semanticSearch(id: string, embedding: number[], maxDistance: number, limit: number, since: Date | null = null) {
     const cosine = (a: number[], b: number[]) => {
       const dot = a.reduce((s, x, i) => s + x * b[i]!, 0)
       const n = (v: number[]) => Math.sqrt(v.reduce((s, x) => s + x * x, 0))
@@ -158,7 +192,7 @@ export class MemoryMessagesStore implements MessagesStore {
         const e = this.embeddings.get(m.id)
         return e ? [{ m, d: cosine(e, embedding) }] : []
       })
-      .filter((x) => x.d <= maxDistance)
+      .filter((x) => x.d <= maxDistance && (!since || x.m.createdAt > since))
       .sort((a, b) => a.d - b.d)
       .slice(0, limit)
       .map((x) => x.m)
@@ -176,8 +210,10 @@ export class MemoryMessagesStore implements MessagesStore {
       .filter((m) => m.conversationId === id)
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
   }
-  async listMessagesBefore(id: string, before: Message | null, limit: number) {
-    const all = this.ordered(id).filter((m) => m.parentId === null)
+  async listMessagesBefore(id: string, before: Message | null, limit: number, since: Date | null = null) {
+    const later = (m: Message) => !since || m.createdAt > since
+    const own = this.ordered(id)
+    const all = own.filter((m) => m.parentId === null && (later(m) || own.some((r) => r.parentId === m.id && !r.deletedAt && later(r))))
     const older = before
       ? all.filter(
           (m) =>
@@ -192,10 +228,10 @@ export class MemoryMessagesStore implements MessagesStore {
       .filter((m) => m.parentId === parentId)
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
   }
-  async threadStats(parentIds: string[]) {
+  async threadStats(parentIds: string[], since: Date | null = null) {
     const out = new Map<string, ThreadStats>()
     for (const id of parentIds) {
-      const live = (await this.listReplies(id)).filter((m) => !m.deletedAt)
+      const live = (await this.listReplies(id)).filter((m) => !m.deletedAt && (!since || m.createdAt > since))
       if (live.length === 0) continue
       const replierIds = [...new Set([...live].reverse().map((m) => m.authorId))].slice(0, THREAD_REPLIERS)
       out.set(id, { replyCount: live.length, lastReplyAt: live.at(-1)!.createdAt, replierIds })
@@ -253,10 +289,10 @@ export class MemoryMessagesStore implements MessagesStore {
     return id
   }
   async getEvent(id: number) {
-    return this.events.find((e) => e.id === id) ?? null
+    return this.events.find((e) => e.id === id && !this.gone.has(e.conversationId)) ?? null
   }
   async eventsAfter(id: number, limit: number) {
-    return this.events.filter((e) => e.id > id).slice(0, limit)
+    return this.events.filter((e) => e.id > id && !this.gone.has(e.conversationId)).slice(0, limit)
   }
   async latestEventId() {
     return this.events.length

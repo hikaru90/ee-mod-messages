@@ -1,5 +1,5 @@
 import type { PresenceFrame, PresenceStream } from './presence'
-import type { MessageEvent } from './store'
+import type { MessageEvent, Removal } from './store'
 import type { TypingFrame, TypingStream } from './typing'
 import {
   canUse,
@@ -30,11 +30,13 @@ const ACTIONS = {
 } as const satisfies Partial<Record<MessageEvent['kind'], string>>
 
 type Subscriber = { userId: string; send: (f: StreamFrame) => void }
+type RemovalSubscriber = { userId: string; send: (conversationId: string) => void }
 
 export const CATCH_UP_LIMIT = 500
 
 export class MessagesHub {
   private readonly subscribers = new Set<Subscriber>()
+  private readonly removals = new Set<RemovalSubscriber>()
   /** Highest event id this process has dispatched (resync after a listener reconnect). */
   lastDispatchedId = 0
 
@@ -50,11 +52,25 @@ export class MessagesHub {
     return () => this.subscribers.delete(sub)
   }
 
+  /** Conversations that leave this person's list while connected (not stored events: a client reads its list again after a reconnect). */
+  subscribeRemovals(userId: string, send: (conversationId: string) => void): () => void {
+    const sub = { userId, send }
+    this.removals.add(sub)
+    return () => this.removals.delete(sub)
+  }
+
+  /** A deleted conversation reaches everyone connected: its members are gone with it, and its id says nothing. */
+  dispatchRemoval(r: Removal): void {
+    for (const sub of [...this.removals]) if (r.userId === null || r.userId === sub.userId) sub.send(r.conversationId)
+  }
+
   /** The frame `userId` gets for this event, or null when it is not theirs to see. */
   async frameFor(event: MessageEvent, userId: string): Promise<StreamFrame | null> {
     const d = this.deps
     const c = await d.store.getConversation(event.conversationId)
     if (!c || !(await canUse(d, userId, c))) return null
+    // Out of their list: nothing of it reaches their page or their unread count until it is back.
+    if ((await d.store.hiddenFor(userId)).has(c.id)) return null
     if (event.kind === 'conversation.read') {
       if (event.userId !== userId) return null
       return { id: event.id, event: 'read', data: { conversationId: c.id, unread: await unreadFor(d, userId, c.id) } }
@@ -67,7 +83,7 @@ export class MessagesHub {
     if (!m) return null
     const people = await peopleById(d, userId)
     const parentRow = m.parentId ? await d.store.getMessage(m.parentId) : null
-    const [message, parent] = await messageDtos(d, parentRow ? [m, parentRow] : [m], people)
+    const [message, parent] = await messageDtos(d, parentRow ? [m, parentRow] : [m], people, await d.store.clearedAt(c.id, userId))
     return {
       id: event.id,
       event: 'message',
@@ -77,8 +93,9 @@ export class MessagesHub {
 
   async dispatch(eventId: number): Promise<void> {
     const event = await this.deps.store.getEvent(eventId)
-    if (!event) throw new Error(`message event ${eventId} not found`)
     this.lastDispatchedId = Math.max(this.lastDispatchedId, eventId)
+    // Its conversation was deleted before this process read it: announced on its own (dispatchRemoval).
+    if (!event) return
     for (const sub of [...this.subscribers]) {
       try {
         const frame = await this.frameFor(event, sub.userId)
@@ -110,6 +127,14 @@ const HEARTBEAT_MS = 25_000
 
 export function encodeFrame(f: StreamFrame): string {
   return `id: ${f.id}\nevent: ${f.event}\ndata: ${JSON.stringify(f.data)}\n\n`
+}
+
+/**
+ * A conversation left this person's list: a `read` frame with nothing unread, so every unread count on
+ * the page (the sidebar's too) drops it, and `removed` for the Messages page. No `id:` line, as below.
+ */
+export function encodeRemovedFrame(conversationId: string): string {
+  return `event: read\ndata: ${JSON.stringify({ conversationId, unread: 0, removed: true })}\n\n`
 }
 
 /** Presence is not in the event log: no `id:` line, so the browser's Last-Event-ID stays the last message event's. */
@@ -144,6 +169,7 @@ export function messagesStreamResponse(
   const encoder = new TextEncoder()
   let closed = false
   let unsubscribe = () => {}
+  let stopRemovals = () => {}
   let stopPresence = () => {}
   let stopTyping = () => {}
   let heartbeat: ReturnType<typeof setInterval> | undefined
@@ -152,6 +178,7 @@ export function messagesStreamResponse(
     if (closed) return
     closed = true
     unsubscribe()
+    stopRemovals()
     stopPresence()
     stopTyping()
     if (heartbeat) clearInterval(heartbeat)
@@ -169,6 +196,7 @@ export function messagesStreamResponse(
       }
       let buffer: StreamFrame[] | null = []
       unsubscribe = hub.subscribe(userId, (f) => (buffer ? buffer.push(f) : emit(f)))
+      stopRemovals = hub.subscribeRemovals(userId, (id) => write(encodeRemovedFrame(id)))
       if (signal.aborted) return close()
       signal.addEventListener('abort', close, { once: true })
       write(': connected\n\n')

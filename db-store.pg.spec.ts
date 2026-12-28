@@ -8,7 +8,7 @@ import * as schema from './schema'
 /**
  * Reliability fix A against real Postgres (the test DB, :5433): event ids
  * must commit in id order, so a cursor (`eventsAfter`) can never skip an event
- * that commits late. Needs DATABASE_URL with migrations applied (0111);
+ * that commits late. Needs DATABASE_URL with migrations applied (the core's and the module's own);
  * skipped without it.
  */
 
@@ -89,6 +89,50 @@ describe.skipIf(!url)('message_events × interleaved transactions (Postgres)', (
     // Drain whatever the last poll missed.
     for (const e of (await store.eventsAfter(cursor, 1000)).filter((x) => x.conversationId === conversationId)) delivered.push(e.id)
     expect(delivered.sort((a, b) => a - b)).toEqual([...ids].sort((a, b) => a - b))
+  })
+
+  it('hidden and cleared per person, and a delete for everyone (migration 0001, wish 6fe38055)', async () => {
+    const store = dbMessagesStore(db)
+    const at = (min: number) => new Date(Date.UTC(2026, 11, 28, 9, min))
+    const say = async (c: string, min: number, parentId: string | null = null) => {
+      const m = { id: randomUUID(), conversationId: c, authorId: 'carl', body: 'x', parentId, replyToId: null, createdAt: at(min), editedAt: null, deletedAt: null, call: null }
+      await store.insertMessage(m)
+      return m
+    }
+    const dm = randomUUID()
+    await store.insertConversation({ id: dm, kind: 'dm', name: null, topic: '', private: true, archived: false, dmKey: `pg-${dm}`, createdBy: 'bea', createdAt: at(0) }, ['bea', 'carl'])
+    const old = await say(dm, 1)
+    const quiet = await say(dm, 2)
+    await store.hide(dm, 'bea', { hiddenAt: at(3), clearedAt: at(3) })
+    expect((await store.hiddenFor('bea')).has(dm)).toBe(true)
+    expect((await store.hiddenFor('carl')).has(dm)).toBe(false)
+    expect(await store.clearedAt(dm, 'bea')).toEqual(at(3))
+    expect(await store.listMessagesBefore(dm, null, 10, at(3))).toEqual([])
+    const fresh = await say(dm, 4)
+    await say(dm, 5, old.id)
+    expect((await store.hiddenFor('bea')).has(dm)).toBe(false)
+    expect((await store.listMessagesBefore(dm, null, 10, at(3))).map((m) => m.id)).toEqual([fresh.id, old.id])
+    expect((await store.listMessagesBefore(dm, null, 10)).map((m) => m.id)).toEqual([fresh.id, quiet.id, old.id])
+    expect((await store.threadStats([old.id], at(5))).size).toBe(0)
+    expect((await store.keywordSearch(dm, 'x', 10, at(3))).length).toBe(2)
+
+    // A channel: only a mention brings it back; hiding leaves what was cleared alone.
+    await store.hide(conversationId, 'bea', { hiddenAt: at(3) })
+    const plain = await say(conversationId, 6)
+    expect((await store.hiddenFor('bea')).has(conversationId)).toBe(true)
+    await store.setMentions(plain.id, ['bea'])
+    expect((await store.hiddenFor('bea')).has(conversationId)).toBe(false)
+    await store.hide(conversationId, 'bea', { hiddenAt: at(7) })
+    await store.show(conversationId, 'bea')
+    expect((await store.hiddenFor('bea')).has(conversationId)).toBe(false)
+
+    await store.claimDriveFolder(dm, 'folder-x')
+    await store.appendEvent({ kind: 'message.created', conversationId: dm, messageId: fresh.id, userId: null })
+    await store.deleteConversation(dm)
+    expect(await store.getConversation(dm)).toBeNull()
+    expect(await store.getMessage(old.id)).toBeNull()
+    expect(await store.driveFolder(dm)).toBeNull()
+    expect(await store.memberIds(dm)).toEqual([])
   })
 
   it('thread stats: live reply count, last reply and the latest distinct repliers (P-5 summary avatars)', async () => {

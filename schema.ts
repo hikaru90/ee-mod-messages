@@ -15,6 +15,8 @@ import { bigint, bigserial, boolean, index, integer, jsonb, pgTable, primaryKey,
  * db-store.ts). No RLS: access is decided in the messages service through the access contract
  * (channels) and membership rows (DMs).
  *
+ * The module's own migrations (migrations/) add to them from there.
+ *
  * No foreign key into the core: member ids are plain text (nothing cascaded from "user", so no member
  * lifecycle hook). Other tables reference these (the co-workers' turns and event routes, from the
  * company schema); a foreign key follows its table into mod_messages.
@@ -45,6 +47,10 @@ export const messageConversationMembers = pgTable(
     viewingAt: timestamp('viewing_at', { withTimezone: true }),
     /** Last new-message push to the person's devices (migration 0233): a later read clears them all (wish 0c009f9c). */
     pushedAt: timestamp('pushed_at', { withTimezone: true }),
+    /** Out of the person's list since then (migration 0001, wish 6fe38055): back with a later message (a channel: one that mentions them). */
+    hiddenAt: timestamp('hidden_at', { withTimezone: true }),
+    /** Their history of a direct message starts after it: what they deleted for themselves. */
+    clearedAt: timestamp('cleared_at', { withTimezone: true }),
     joinedAt: timestamp('joined_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.conversationId, t.userId], name: 'message_conversation_members_pk' })],

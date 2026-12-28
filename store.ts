@@ -31,6 +31,9 @@ export type MessageEvent = {
   createdAt: Date
 }
 
+/** A conversation that left a list: one person's (`userId`), or everyone's (null: it was deleted). */
+export type Removal = { conversationId: string; userId: string | null }
+
 export type NewEvent = Omit<MessageEvent, 'id' | 'createdAt'>
 
 export type Reaction = { messageId: string; userId: string; emoji: string; createdAt: Date }
@@ -81,6 +84,24 @@ export type MessagesStore = {
   /** Marks `conversationId` as being viewed by the user (null: viewing nothing). */
   setViewing(userId: string, conversationId: string | null, at: Date): Promise<void>
   viewersSince(conversationId: string, since: Date): Promise<string[]>
+  /**
+   * Takes the conversation out of this person's list (upserts the member row). `clearedAt`: their
+   * history starts after it (absent: unchanged).
+   */
+  hide(conversationId: string, userId: string, at: { hiddenAt: Date; clearedAt?: Date }): Promise<void>
+  /** Back into their list; what they cleared stays cleared. */
+  show(conversationId: string, userId: string): Promise<void>
+  /**
+   * The conversations out of this person's list now: hidden, and since then no live message (in a
+   * channel: none that mentions them).
+   */
+  hiddenFor(userId: string): Promise<Set<string>>
+  /** Where the person's own history of the conversation starts (null: at its beginning). */
+  clearedAt(conversationId: string, userId: string): Promise<Date | null>
+  /** Deletes the conversation with its messages, members and Drive folder mark for everyone, and wakes every process (announceRemoved). */
+  deleteConversation(id: string): Promise<void>
+  /** Wakes every listening process: the conversation left this person's list, or (null) is gone for everyone. */
+  announceRemoved(r: Removal): Promise<void>
   insertMessage(m: Message): Promise<void>
   /** Inserts a call line unless that call already has one; true = inserted. */
   insertCallLine(m: Message & { call: CallSummary }): Promise<boolean>
@@ -99,9 +120,9 @@ export type MessagesStore = {
   /** A patch that changes the body also drops its voice summary and the message's search embedding (it is re-embedded on the next search). */
   updateMessage(id: string, patch: Partial<Pick<Message, 'body' | 'editedAt' | 'deletedAt'>>): Promise<void>
   /** Live messages (any depth, non-empty body) whose body matches the full-text query, newest first. */
-  keywordSearch(conversationId: string, query: string, limit: number): Promise<Message[]>
+  keywordSearch(conversationId: string, query: string, limit: number, since?: Date | null): Promise<Message[]>
   /** Live embedded messages within `maxDistance` (cosine) of the vector, nearest first. */
-  semanticSearch(conversationId: string, embedding: number[], maxDistance: number, limit: number): Promise<Message[]>
+  semanticSearch(conversationId: string, embedding: number[], maxDistance: number, limit: number, since?: Date | null): Promise<Message[]>
   /** Live messages with a non-empty body and no embedding yet, newest first. */
   unembedded(conversationId: string, limit: number): Promise<Message[]>
   setEmbeddings(rows: { messageId: string; embedding: number[] }[]): Promise<void>
@@ -109,12 +130,15 @@ export type MessagesStore = {
   listConversations(): Promise<Conversation[]>
   /** Every live message with a non-empty body: id, conversation, author, and when its content last changed (ms). */
   brainSources(): Promise<Array<{ id: string; conversationId: string; authorId: string; version: number }>>
-  /** Newest-first page of TOP-LEVEL messages strictly older than `before` (by createdAt, then id). */
-  listMessagesBefore(conversationId: string, before: Message | null, limit: number): Promise<Message[]>
+  /**
+   * Newest-first page of TOP-LEVEL messages strictly older than `before` (by createdAt, then id).
+   * `since`: only those after it, and older ones whose thread went on after it.
+   */
+  listMessagesBefore(conversationId: string, before: Message | null, limit: number, since?: Date | null): Promise<Message[]>
   /** A thread's replies, oldest first. */
   listReplies(parentId: string): Promise<Message[]>
-  /** Live (not deleted) reply count, latest reply time and latest repliers per parent. */
-  threadStats(parentIds: string[]): Promise<Map<string, ThreadStats>>
+  /** Live (not deleted) reply count, latest reply time and latest repliers per parent (`since`: replies after it). */
+  threadStats(parentIds: string[], since?: Date | null): Promise<Map<string, ThreadStats>>
   /** The parent's author and everyone who replied (distinct). */
   threadParticipants(parentId: string): Promise<string[]>
   /**

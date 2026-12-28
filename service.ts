@@ -231,14 +231,14 @@ export const isInlineImage = (mime: string) => /^image\/(png|jpe?g|gif|webp|avif
 /** A voice recording is stored and served as what the recorder made: any audio media type. */
 const isAudio = (mime: string) => /^audio\//i.test(mime)
 
-/** DTOs for a batch of messages: thread stats, reactions and attachments loaded once. */
-export async function messageDtos(d: MessagesDeps, ms: Message[], people: People): Promise<MessageDto[]> {
+/** DTOs for a batch of messages: thread stats (`since`: of the replies after it), reactions and attachments loaded once. */
+export async function messageDtos(d: MessagesDeps, ms: Message[], people: People, since: Date | null = null): Promise<MessageDto[]> {
   if (ms.length === 0) return []
   const map = people
   const ids = ms.map((m) => m.id)
   const quotedIds = [...new Set(ms.flatMap((m) => (m.replyToId ? [m.replyToId] : [])))]
   const [stats, reactions, files, originals] = await Promise.all([
-    d.store.threadStats(ms.filter((m) => m.parentId === null).map((m) => m.id)),
+    d.store.threadStats(ms.filter((m) => m.parentId === null).map((m) => m.id), since),
     d.store.reactionsFor(ids),
     d.store.attachmentsFor([...new Set([...ids, ...quotedIds])]),
     d.store.getMessages(quotedIds),
@@ -332,12 +332,16 @@ export async function conversationTitle(
   return others.length === 0 ? 'Just you' : others.map((u) => displayName(map, u)).join(', ')
 }
 
+/** A conversation as its page lists it: `deletable` — this person may delete it for everyone (canDeleteConversation). */
+export type ListedConversation = ConversationSummary & { deletable: boolean }
+
 export async function summarize(
   d: MessagesDeps,
   userId: string,
   c: Conversation,
   people?: People,
-): Promise<ConversationSummary> {
+  role?: string | null,
+): Promise<ListedConversation> {
   const memberIds = c.kind === 'dm' ? await d.store.memberIds(c.id) : []
   return {
     id: c.id,
@@ -348,21 +352,84 @@ export async function summarize(
     unread: await unreadFor(d, userId, c.id),
     memberIds,
     named: c.kind === 'dm' && c.name !== null,
+    deletable: mayDeleteConversation(userId, c, memberIds, role === undefined ? await d.directory.role(userId) : role),
   }
 }
 
-/** Channels the person may see, then their DMs, each with its unread count. */
-export async function listConversations(d: MessagesDeps, userId: string): Promise<ConversationSummary[]> {
-  const people = await peopleById(d, userId)
+/** The person's list: channels they may see, then their DMs, each with its unread count; without what they hid (hiddenChannels). */
+export async function listConversations(d: MessagesDeps, userId: string): Promise<ListedConversation[]> {
+  const [people, hidden, role] = await Promise.all([peopleById(d, userId), d.store.hiddenFor(userId), d.directory.role(userId)])
   const channels: Conversation[] = []
   for (const c of await d.store.listChannels()) {
-    if (!c.archived && (await canUse(d, userId, c))) channels.push(c)
+    if (!c.archived && !hidden.has(c.id) && (await canUse(d, userId, c))) channels.push(c)
   }
   channels.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
-  const dms = (await d.store.listDmsFor(userId)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-  const out: ConversationSummary[] = []
-  for (const c of [...channels, ...dms]) out.push(await summarize(d, userId, c, people))
+  const dms = (await d.store.listDmsFor(userId)).filter((c) => !hidden.has(c.id)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+  const out: ListedConversation[] = []
+  for (const c of [...channels, ...dms]) out.push(await summarize(d, userId, c, people, role))
   return out
+}
+
+export type HiddenChannel = { id: string; title: string; topic: string; private: boolean }
+
+/** The channels this person hid and may still see, to bring back (showConversation). A deleted direct message is not offered: New message opens it again. */
+export async function hiddenChannels(d: MessagesDeps, userId: string): Promise<HiddenChannel[]> {
+  const hidden = await d.store.hiddenFor(userId)
+  if (hidden.size === 0) return []
+  const channels = (await d.store.listChannels()).filter((c) => hidden.has(c.id) && !c.archived)
+  const usable = await usableAmong(d, userId, channels)
+  return channels
+    .filter((c) => usable.has(c.id))
+    .map((c) => ({ id: c.id, title: c.name ?? '', topic: c.topic, private: c.private }))
+    .sort((a, b) => a.title.localeCompare(b.title))
+}
+
+/**
+ * Takes a conversation out of the person's own list (wish 6fe38055); nobody else sees a change. A
+ * direct message (a group chat too) goes with its history so far and comes back with the next
+ * message, showing only what came after. A channel keeps its history and comes back when someone
+ * mentions them, when they write in it, or with showConversation. `clearPushes` as in markRead.
+ */
+export async function hideConversation(d: MessagesDeps, actorId: string, conversationId: string): Promise<{ clearPushes: boolean }> {
+  const c = await visible(d, actorId, conversationId)
+  const at = now(d)
+  const read = await markRead(d, actorId, c.id)
+  await d.store.hide(c.id, actorId, c.kind === 'dm' ? { hiddenAt: at, clearedAt: at } : { hiddenAt: at })
+  await d.store.announceRemoved({ conversationId: c.id, userId: actorId })
+  return read
+}
+
+/** Back into the person's list, as opening a direct message again does (what they deleted for themselves stays gone). */
+export async function showConversation(d: MessagesDeps, actorId: string, conversationId: string): Promise<ListedConversation> {
+  const c = await visible(d, actorId, conversationId)
+  await d.store.show(c.id, actorId)
+  return summarize(d, actorId, c)
+}
+
+/** Channels and group chats only (a two-person chat is never deleted for the other one): who started it, or an owner/admin. */
+const mayDeleteConversation = (userId: string, c: Conversation, memberIds: readonly string[], role: string | null) =>
+  (c.kind === 'channel' || memberIds.length >= GROUP_CHAT_MIN) && (c.createdBy === userId || isModerator(role))
+
+/**
+ * Deletes a channel or group chat with all its messages for everyone (wish 6fe38055): its creator, or
+ * an owner/admin who may see it (a group chat only from inside it). Audited first, so nothing is
+ * deleted unrecorded. Files stay in the Drive with the access they have.
+ */
+export async function deleteConversation(d: MessagesDeps, actorId: string, conversationId: string): Promise<void> {
+  const c = await visible(d, actorId, conversationId)
+  const memberIds = c.kind === 'dm' ? await d.store.memberIds(c.id) : []
+  if (c.kind === 'dm' && memberIds.length < GROUP_CHAT_MIN) throw new MessagesError('invalid', 'messages_error_a_chat_of_two_is_only_yours_to_delete')
+  if (!mayDeleteConversation(actorId, c, memberIds, await d.directory.role(actorId))) {
+    throw new MessagesError('forbidden', 'messages_error_only_its_creator_or_an_admin_deletes')
+  }
+  if (!d.audit) throw new Error('messages: deleting a conversation needs the audit sink (deps.audit), none is wired')
+  // The catalog's one moderation event; `deleted` tells a whole conversation from one message.
+  await d.audit({
+    type: 'messages.message_moderated',
+    principalId: actorId,
+    payload: { deleted: 'conversation', conversationId: c.id, kind: c.kind, channel: c.kind === 'channel' ? c.name : null, createdBy: c.createdBy },
+  })
+  await d.store.deleteConversation(c.id)
 }
 
 export type CreateChannelInput = {
@@ -384,7 +451,7 @@ export async function createChannel(
   d: MessagesDeps,
   actorId: string,
   input: CreateChannelInput,
-): Promise<ConversationSummary> {
+): Promise<ListedConversation> {
   if (!(await d.directory.role(actorId))) throw new MessagesError('forbidden', 'messages_error_only_members_can_create_channels')
   const name = normalizeChannelName(input.name)
   if (await d.store.findChannelByName(name)) throw new MessagesError('conflict', 'messages_error_already_exists', { name })
@@ -432,7 +499,7 @@ export async function renameConversation(
   actorId: string,
   conversationId: string,
   rawName: string,
-): Promise<ConversationSummary> {
+): Promise<ListedConversation> {
   const c = await visible(d, actorId, conversationId)
   if (c.kind !== 'dm') throw new MessagesError('invalid', 'messages_error_only_group_chats_can_be_renamed')
   if ((await d.store.memberIds(c.id)).length < GROUP_CHAT_MIN) {
@@ -448,7 +515,7 @@ export async function renameConversation(
 export const dmKeyOf = (userIds: readonly string[]) => [...new Set(userIds)].sort().join(',')
 
 /** Opens the DM for exactly this member set (the actor included), creating it once. */
-export async function openDm(d: MessagesDeps, actorId: string, otherIds: string[]): Promise<ConversationSummary> {
+export async function openDm(d: MessagesDeps, actorId: string, otherIds: string[]): Promise<ListedConversation> {
   const people = await peopleById(d, actorId)
   if (!people.has(actorId)) throw new MessagesError('forbidden', 'messages_error_only_members_can_send_direct_messages')
   const memberIds = [...new Set([actorId, ...otherIds])]
@@ -460,7 +527,11 @@ export async function openDm(d: MessagesDeps, actorId: string, otherIds: string[
   if (unknown.length > 0) throw new MessagesError('invalid', 'messages_error_unknown_people', { names: unknown.join(', ') })
   const dmKey = dmKeyOf(memberIds)
   const existing = await d.store.findDmByKey(dmKey)
-  if (existing) return summarize(d, actorId, existing, people)
+  if (existing) {
+    // Deleted from their list before: opening it again lists it again.
+    await d.store.show(existing.id, actorId)
+    return summarize(d, actorId, existing, people)
+  }
   const c: Conversation = {
     id: newId(d),
     kind: 'dm',
@@ -568,6 +639,8 @@ export async function postMessage(
   }
   await d.store.insertMessage(m)
   await recordMentions(d, c, m.id, body)
+  // Writing in a channel they hid lists it again (a direct message comes back by itself).
+  if (c.kind === 'channel') await d.store.show(c.id, actorId)
   // The recording comes first (it is played above the transcript), then the ordinary files.
   const durationOf = new Map(voiceClips.map((v) => [v.fileId, v.durationMs]))
   await d.store.insertAttachments(
@@ -807,10 +880,11 @@ export async function messagePage(
     if (!before || before.conversationId !== c.id) throw new MessagesError('invalid', 'messages_error_unknown_cursor')
   }
   if (before && before.parentId !== null) throw new MessagesError('invalid', 'messages_error_unknown_cursor')
-  const rows = await d.store.listMessagesBefore(c.id, before, limit + 1)
+  const since = readerId === null ? null : await d.store.clearedAt(c.id, readerId)
+  const rows = await d.store.listMessagesBefore(c.id, before, limit + 1, since)
   return {
     hasMore: rows.length > limit,
-    messages: await messageDtos(d, rows.slice(0, limit).reverse(), await peopleById(d, readerId)),
+    messages: await messageDtos(d, rows.slice(0, limit).reverse(), await peopleById(d, readerId), since),
   }
 }
 
@@ -823,8 +897,13 @@ export async function listThread(
   const parent = isId(parentId) ? await d.store.getMessage(parentId) : null
   if (!parent || parent.parentId !== null) throw new MessagesError('not_found', 'messages_error_message_not_found')
   await visible(d, actorId, parent.conversationId)
+  const since = await d.store.clearedAt(parent.conversationId, actorId)
+  const later = (m: Message) => since === null || m.createdAt.getTime() > since.getTime()
+  const shown = (await d.store.listReplies(parent.id)).filter(later)
+  // A thread from before the person deleted the chat: only when it went on after, and only what came after (its first message says what it is about).
+  if (!later(parent) && !shown.some((m) => m.deletedAt === null)) throw new MessagesError('not_found', 'messages_error_message_not_found')
   const people = await peopleById(d, actorId)
-  const [p, ...replies] = await messageDtos(d, [parent, ...(await d.store.listReplies(parent.id))], people)
+  const [p, ...replies] = await messageDtos(d, [parent, ...shown], people, since)
   return { parent: p, replies }
 }
 
