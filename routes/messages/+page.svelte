@@ -18,6 +18,7 @@
   import X from '@lucide/svelte/icons/x'
   import { onDestroy, onMount, tick } from 'svelte'
   import {
+    afterNavigate,
     replaceState,
     resolve,
     page,
@@ -393,6 +394,7 @@
 
   function closeConversation() {
     selectedId = null
+    errorText = null
     presenceFocus.set(null)
     thread = null
     clearPending(pendingFiles)
@@ -994,6 +996,36 @@
     }
   })
 
+  /**
+   * A link to a conversation while Messages is already open (the bell, a tapped notification: on an
+   * iPhone the service worker hands the address to the open app): the page stays, so onMount does not
+   * run again and the link is followed here (wish c32bd6fd). A co-worker's profile opening or closing
+   * over the page is a navigation too, but not to a conversation.
+   */
+  afterNavigate(({ from, to }) => {
+    if (!from || !to || from.url.pathname !== to.url.pathname) return
+    if (from.url.searchParams.get('coworker') !== to.url.searchParams.get('coworker')) return
+    const id = to.url.searchParams.get('c')
+    if (id) void followLink(id, to.url.searchParams.get('t'))
+  })
+
+  async function followLink(id: string, threadId: string | null) {
+    if (!conversations.some((c) => c.id === id)) {
+      try {
+        await refreshConversations()
+      } catch (err) {
+        errorText = failure(err, 'Opening a linked conversation in Messages')
+        return
+      }
+      if (!conversations.some((c) => c.id === id)) {
+        errorText = { error: msg.messages_page_link_gone(), agent: null, attempted: 'Opening a linked conversation in Messages' }
+        return
+      }
+    }
+    if (selectedId !== id) await openConversation(id, false)
+    if (threadId && thread?.parent.id !== threadId) await openThread(threadId, false)
+  }
+
   onDestroy(() => {
     clearPending(pendingFiles)
     clearPending(threadPendingFiles)
@@ -1263,6 +1295,16 @@
       </Button>
     </div>
 
+    <!-- With a conversation open its message box shows what failed; without one, the list does. -->
+    {#if errorText && !selected}
+      <ErrorNotice
+        class="shrink-0 border-t border-border px-3 py-2.5 text-xs"
+        error={errorText.error}
+        agent={errorText.agent}
+        attempted={errorText.attempted}
+        testid="messages-list-error"
+      />
+    {/if}
     <!-- My status lives in the main sidebar now (round 6, X5); only a broken status feed shows here. -->
     {#if presenceError}
       <ErrorNotice
