@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -8,8 +9,8 @@ import * as schema from './schema'
 /**
  * Reliability fix A against real Postgres (the test DB, :5433): event ids
  * must commit in id order, so a cursor (`eventsAfter`) can never skip an event
- * that commits late. Needs DATABASE_URL with migrations applied (the core's and the module's own);
- * skipped without it.
+ * that commits late. Needs DATABASE_URL with the core's migrations applied (the module's own
+ * is add-only and applied here); skipped without it.
  */
 
 const url = process.env.DATABASE_URL?.trim()
@@ -21,6 +22,7 @@ describe.skipIf(!url)('message_events × interleaved transactions (Postgres)', (
 
   beforeAll(async () => {
     sql = postgres(url!, { prepare: false, max: 4, onnotice: () => {} })
+    await sql.unsafe(readFileSync(new URL('./migrations/0001_conversation_hidden.sql', import.meta.url), 'utf8'))
     db = drizzle(sql, { schema })
     conversationId = randomUUID()
     await sql`insert into message_conversations (id, kind, name, created_by) values (${conversationId}, 'channel', ${`pg-spec-${conversationId}`}, 'pg-spec')`
